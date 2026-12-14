@@ -21,6 +21,7 @@ The owner is a product manager, not a full-time Mac developer. Explain trade-off
 6. **Single-file windows keep working** exactly as in MarkEdit.
 7. **Match the platform.** Standard macOS sidebar, toolbar and menus; respect light and dark mode and every MarkEdit theme.
 8. Commit at the end of each working step with a clear message, on the `folders` branch. Don't push or open PRs unless asked.
+9. Commit messages never mention Claude.
 
 ## Build and test
 
