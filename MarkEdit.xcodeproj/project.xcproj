@@ -263,7 +263,7 @@
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.productivity",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
         "INFOPLIST_KEY_NSMainStoryboardFile": "Main",
-        "INFOPLIST_KEY_NSPrincipalClass": "$(PRODUCT_NAME).Application",
+        "INFOPLIST_KEY_NSPrincipalClass": "$(PRODUCT_MODULE_NAME).Application",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/../Frameworks",
@@ -271,7 +271,8 @@
         "MACOSX_DEPLOYMENT_TARGET": "26.0",
         "MARKETING_VERSION": "$(inherited)",
         "PRODUCT_BUNDLE_IDENTIFIER": "$(inherited)",
-        "PRODUCT_NAME": "MarkEdit",
+        "PRODUCT_MODULE_NAME": "MarkEdit",
+        "PRODUCT_NAME": "$(APP_PRODUCT_NAME)",
         "REGISTER_APP_GROUPS": "$(inherited)",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",
@@ -302,7 +303,7 @@
         "PRODUCT_BUNDLE_IDENTIFIER": "app.cyan.markedit.tests",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SWIFT_VERSION": "5.0",
-        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/MarkEdit.app/Contents/MacOS/MarkEdit",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/$(APP_PRODUCT_NAME).app/Contents/MacOS/$(APP_PRODUCT_NAME)",
       },
     }, {
       "name": "QuickLookMac",

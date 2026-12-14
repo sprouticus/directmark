@@ -14,8 +14,9 @@ CODE_SIGN_IDENTITY = -
 DEVELOPMENT_TEAM =
 PRODUCT_BUNDLE_IDENTIFIER = app.cyan.markedit-dev
 
-// FOLDERS: App display name, overridden in Local.xcconfig. The MarkEditMac target inherits it.
-INFOPLIST_KEY_CFBundleDisplayName = MarkEdit
+// FOLDERS: App name (file, menu bar, Dock), overridden in Local.xcconfig. The module stays MarkEdit.
+APP_PRODUCT_NAME = MarkEdit
+INFOPLIST_KEY_CFBundleDisplayName = $(APP_PRODUCT_NAME)
 REGISTER_APP_GROUPS = NO
 
 MARKETING_VERSION = 1.38.0
