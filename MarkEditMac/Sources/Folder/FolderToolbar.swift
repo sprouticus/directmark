@@ -316,6 +316,13 @@ extension FolderWindowController {
 
 // MARK: - Toolbar Actions
 
+extension Notification.Name {
+  /// The light/dark button or the Theme menu changed a setting that Settings also shows.
+  /// Settings is built once per launch, so its menus read the setting again when this is posted;
+  /// otherwise picking the value they still show, such as System, would change nothing.
+  static let folderToolbarDidChangeSettings = Notification.Name("FolderToolbarDidChangeSettings")
+}
+
 extension FolderWindowController {
   /// Switches MarkEdit's appearance setting to whichever of light and dark isn't showing, as Settings › General does.
   @objc func toggleFolderAppearance(_ sender: Any?) {
@@ -323,6 +330,7 @@ extension FolderWindowController {
     let appearance: Appearance = isDark ? .light : .dark
     NSApp.appearance = appearance.resolved()
     AppPreferences.General.appearance = appearance
+    NotificationCenter.default.post(name: .folderToolbarDidChangeSettings, object: self)
   }
 
   /// Sets the theme for the appearance showing now, as Settings › Editor does.
@@ -336,6 +344,8 @@ extension FolderWindowController {
     } else {
       AppPreferences.Editor.lightTheme = name
     }
+
+    NotificationCenter.default.post(name: .folderToolbarDidChangeSettings, object: self)
   }
 
   @objc func getMoreThemes(_ sender: Any?) {

@@ -31,6 +31,9 @@ struct GeneralSettingsView: View {
           NSApp.appearance = appearance.resolved()
           AppPreferences.General.appearance = appearance
         }
+        .onReceive(NotificationCenter.default.publisher(for: .folderToolbarDidChangeSettings)) { _ in
+          appearance = AppPreferences.General.appearance // FOLDERS: The folder toolbar's light/dark button changes this too
+        }
         .formMenuPicker()
 
         Picker(Localized.Settings.newWindowBehavior, selection: $newWindowBehavior) {

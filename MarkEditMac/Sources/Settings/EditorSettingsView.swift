@@ -64,6 +64,11 @@ struct EditorSettingsView: View {
             }
           }
           .formMenuPicker()
+          .onReceive(NotificationCenter.default.publisher(for: .folderToolbarDidChangeSettings)) { _ in
+            // FOLDERS: The folder toolbar's Theme menu changes these too
+            lightTheme = AppPreferences.Editor.lightTheme
+            darkTheme = AppPreferences.Editor.darkTheme
+          }
         }
 
         Section {
