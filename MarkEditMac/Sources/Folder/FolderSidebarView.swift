@@ -10,12 +10,16 @@ import SwiftUI
 /**
  The folder window's sidebar: a header with the folder name and file count, then the file tree.
 
- A single click on a file calls `openFile`. Arrow keys only move the selection; Return opens the
- selected file, or opens and closes the selected folder.
+ A click on a file opens it in the editor and puts the cursor there. ↑ and ↓ open each file as the
+ selection moves, with the keyboard focus staying in the sidebar. Return on a file puts the cursor
+ in the editor; on a folder, it opens or closes the folder.
  */
 struct FolderSidebarView: View {
+  /// Opens a file in the editor; the flag says whether the cursor should go into the editor.
+  typealias OpenFile = (_ url: URL, _ focusEditor: Bool) -> Void
+
   @Bindable var session: FolderSession
-  let openFile: (URL) -> Void
+  let openFile: OpenFile
 
   var body: some View {
     switch session.state {
@@ -45,6 +49,17 @@ struct FolderSidebarView: View {
 
 private extension FolderSidebarView {
   func treeList(_ result: FolderScanResult) -> some View {
+    ScrollViewReader { proxy in
+      list(result)
+        .onChange(of: session.revealedFile) { _, url in
+          if let url {
+            proxy.scrollTo(url)
+          }
+        }
+    }
+  }
+
+  func list(_ result: FolderScanResult) -> some View {
     List(selection: $session.selection) {
       Section {
         FolderTreeRows(nodes: result.root.children, session: session, openFile: openFile)
@@ -60,6 +75,14 @@ private extension FolderSidebarView {
       }
     }
     .listStyle(.sidebar)
+    .onChange(of: session.selection) { _, url in
+      // Arrow keys, and clicks: open the newly selected file, leaving the keyboard focus where it is
+      guard let url, url != session.currentFile, session.node(for: url)?.isFolder == false else {
+        return
+      }
+
+      openFile(url, false)
+    }
     .contextMenu(forSelectionType: URL.self) { _ in
       // Milestone 4 adds the right-click menu here
     } primaryAction: { urls in
@@ -71,7 +94,7 @@ private extension FolderSidebarView {
       if node.isFolder {
         session.toggleExpanded(url)
       } else {
-        openFile(url)
+        openFile(url, true)
       }
     }
     .safeAreaInset(edge: .bottom) {
@@ -90,7 +113,7 @@ private extension FolderSidebarView {
 private struct FolderTreeRows: View {
   let nodes: [FolderNode]
   @Bindable var session: FolderSession
-  let openFile: (URL) -> Void
+  let openFile: FolderSidebarView.OpenFile
 
   var body: some View {
     ForEach(nodes) { node in
@@ -106,9 +129,9 @@ private struct FolderTreeRows: View {
         .tag(node.url)
       } else {
         FolderRowLabel(node: node)
-          // A tap gesture, unlike a selection change, also fires when the row is already selected
+          // A click also puts the cursor in the editor, even when the row is already selected
           .simultaneousGesture(TapGesture().onEnded {
-            openFile(node.url)
+            openFile(node.url, true)
           })
           .tag(node.url)
       }

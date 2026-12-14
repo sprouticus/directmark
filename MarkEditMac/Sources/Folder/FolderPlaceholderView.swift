@@ -7,11 +7,11 @@
 
 import SwiftUI
 
-/// The right side of a folder window until milestone 3 puts the editor there.
+/// The right side of a folder window before a file is picked.
 struct FolderPlaceholderView: View {
   var body: some View {
     ContentUnavailableView {
-      Label(FolderStrings.placeholderTitle, systemImage: "sidebar.left")
+      Label(FolderStrings.placeholderTitle, systemImage: "doc.text")
     } description: {
       Text(FolderStrings.placeholderMessage)
     }

@@ -10,16 +10,18 @@ import MarkEditKit
 import SwiftUI
 
 /**
- A window for one folder: a sidebar listing its markdown files, and (from milestone 3) the editor.
+ A window for one folder: a sidebar listing its markdown files, and the editor for the file picked there.
 
- For now, clicking a file opens it in a normal editor window.
+ The window controller moves to whichever file's document is on screen, so the title, the "Edited" mark,
+ Save and Revert all work on that file. `FolderEditorHost` does the switching.
  */
 @MainActor
 final class FolderWindowController: NSWindowController {
   let session: FolderSession
+  let host = FolderEditorHost()
 
   /// Folder windows aren't owned by a document, so this list keeps them alive while open.
-  private static var openControllers: [FolderWindowController] = []
+  private(set) static var openControllers: [FolderWindowController] = []
 
   private enum Layout {
     static let windowSize = CGSize(width: 1100, height: 720)
@@ -30,6 +32,9 @@ final class FolderWindowController: NSWindowController {
   }
 
   private static let toolbarIdentifier = NSToolbar.Identifier("FolderWindowToolbar")
+
+  private let contentController = FolderContentViewController()
+  private var needsUpdateFocus = false
 
   /// Shows the Open dialog for choosing a folder, then opens it.
   static func chooseFolder() async {
@@ -48,11 +53,12 @@ final class FolderWindowController: NSWindowController {
   }
 
   /// Brings the folder's window forward if it's already open, otherwise opens a new one.
-  static func open(folder url: URL) {
+  @discardableResult
+  static func open(folder url: URL) -> FolderWindowController {
     let folderURL = url.standardizedFileURL.resolvingSymlinksInPath()
     if let existing = (openControllers.first { $0.session.rootURL == folderURL }) {
       existing.showWindow(nil)
-      return
+      return existing
     }
 
     let controller = FolderWindowController(session: FolderSession(rootURL: folderURL))
@@ -62,20 +68,20 @@ final class FolderWindowController: NSWindowController {
     Task {
       await controller.session.reload()
     }
+
+    return controller
   }
 
   init(session: FolderSession) {
     self.session = session
 
-    let window = NSWindow(
+    let window = FolderWindow(
       contentRect: CGRect(origin: .zero, size: Layout.windowSize),
       styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
       backing: .buffered,
       defer: false
     )
 
-    window.title = session.folderName
-    window.representedURL = session.rootURL // Folder icon in the title bar; ⌘-click shows the path
     window.minSize = Layout.minimumWindowSize
     window.tabbingMode = .disallowed // Keep file windows from joining as tabs
     window.isRestorable = false // Window restoration is milestone 5
@@ -83,6 +89,9 @@ final class FolderWindowController: NSWindowController {
     window.toolbarStyle = .unified
 
     super.init(window: window)
+
+    host.delegate = self
+    host.windowController = self
 
     window.delegate = self
     window.contentViewController = makeSplitViewController()
@@ -94,6 +103,8 @@ final class FolderWindowController: NSWindowController {
     toolbar.displayMode = .iconOnly
     toolbar.allowsUserCustomization = false
     window.toolbar = toolbar
+
+    updateTitle()
   }
 
   @available(*, unavailable)
@@ -101,22 +112,109 @@ final class FolderWindowController: NSWindowController {
     fatalError("init(coder:) has not been implemented")
   }
 
-  func openFile(_ url: URL) {
-    NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { [weak self] _, _, error in
-      guard let error else {
-        return
-      }
+  /// The editor on screen, if a file is open.
+  var currentEditor: EditorViewController? {
+    contentController.editor
+  }
 
-      if (error as? CocoaError)?.code == .userCancelled {
-        return
-      }
+  /// Keystrokes held while a switch runs, for tests.
+  var contentHeldKeyCount: Int {
+    contentController.heldKeyCount
+  }
 
-      Logger.log(.error, "Folder window failed to open \(url.lastPathComponent): \(error.localizedDescription)")
-      if let window = self?.window {
-        window.presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)
-      } else {
-        NSApp.presentError(error)
-      }
+  /// Opens a file from the folder in this window. With `focusEditor`, the cursor goes into the editor.
+  func openFile(_ url: URL, focusEditor: Bool) {
+    host.open(.init(url: url, move: .open, focusEditor: focusEditor))
+  }
+
+  override func windowTitle(forDocumentDisplayName displayName: String) -> String {
+    host.current?.document.fileURL?.lastPathComponent ?? session.folderName
+  }
+
+  override func synchronizeWindowTitleWithDocumentName() {
+    super.synchronizeWindowTitleWithDocumentName()
+    updateTitle()
+  }
+
+  @objc func goBackInFolder(_ sender: Any?) {
+    host.goBack()
+  }
+
+  @objc func goForwardInFolder(_ sender: Any?) {
+    host.goForward()
+  }
+}
+
+// MARK: - Finding Folder Windows
+
+extension FolderWindowController {
+  /// True when a folder window holds `document`, whether or not it's on screen.
+  static func isHolding(_ document: NSDocument) -> Bool {
+    openControllers.contains { $0.host.holds(document) }
+  }
+
+  /// Shows `document` in the folder window that holds it. Returns false if none does.
+  static func show(_ document: NSDocument) -> Bool {
+    guard let controller = (openControllers.first { $0.host.holds(document) }),
+          let entry = controller.host.entry(for: document) else {
+      return false
+    }
+
+    controller.showWindow(nil)
+    if entry !== controller.host.current {
+      controller.host.open(.init(url: entry.url, move: .open, focusEditor: true))
+    }
+
+    return true
+  }
+
+  /// Every editor folder windows hold, on screen or not, so theme and setting changes reach them.
+  static var allEditors: [EditorViewController] {
+    openControllers.flatMap(\.host.editors)
+  }
+
+  /// The editor on screen in `window`, if it's a folder window.
+  static func currentEditor(in window: NSWindow?) -> EditorViewController? {
+    guard let window = window as? FolderWindow else {
+      return nil
+    }
+
+    return openControllers.first { $0.window === window }?.currentEditor
+  }
+}
+
+// MARK: - FolderEditorHostDelegate
+
+extension FolderWindowController: FolderEditorHostDelegate {
+  func folderEditorHost(_ host: FolderEditorHost, willSwitchTakingFocus takeFocus: Bool) {
+    // Keys typed into the editor during a switch must not land in the file being left
+    contentController.beginBlockingInput(takeFocus: takeFocus || contentController.editorHasFocus)
+  }
+
+  func folderEditorHost(_ host: FolderEditorHost, didShow entry: FolderEditorHost.Entry?) {
+    contentController.show(entry?.editor)
+    session.showCurrentFile(entry?.url)
+    updateTitle()
+  }
+
+  func folderEditorHost(_ host: FolderEditorHost, didFinishSwitchingFocusingEditor focusEditor: Bool) {
+    if contentController.isBlockingInput {
+      contentController.endBlockingInput(focusEditor: focusEditor)
+    } else if focusEditor {
+      contentController.focusEditor()
+    }
+  }
+
+  func folderEditorHost(_ host: FolderEditorHost, didNotSwitchTo url: URL, error: Error?) {
+    session.restoreSelection()
+
+    guard let error, (error as? CocoaError)?.code != .userCancelled else {
+      return
+    }
+
+    Logger.log(.error, "Folder window couldn't switch to \(url.lastPathComponent): \(error.localizedDescription)")
+    if let window, window.attachedSheet == nil {
+      window.presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)
     }
   }
 }
@@ -124,8 +222,65 @@ final class FolderWindowController: NSWindowController {
 // MARK: - NSWindowDelegate
 
 extension FolderWindowController: NSWindowDelegate {
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    guard !host.isClosed, !host.openFiles.isEmpty || host.isSwitching else {
+      return true
+    }
+
+    // Save every file first; the window closes only if they all saved
+    Task {
+      if await host.closeAll() {
+        sender.close()
+      }
+    }
+
+    return false
+  }
+
   func windowWillClose(_ notification: Notification) {
     Self.openControllers.removeAll { $0 === self }
+  }
+
+  func windowDidBecomeKey(_ notification: Notification) {
+    let editor = currentEditor
+    if needsUpdateFocus {
+      editor?.refreshEditFocus()
+      needsUpdateFocus = false
+    }
+
+    // The shared field editor tends to hold focus; let go of it in other windows' find panels
+    for other in EditorPreloader.shared.viewControllers() where other !== editor {
+      other.resignFindPanelFocus()
+    }
+
+    // The main menu is shared, so it needs the active editor's items
+    editor?.resetUserDefinedMenuItems()
+    NSApp.appDelegate?.reconfigureMainWindowMenu(window: window)
+  }
+
+  func windowDidResignKey(_ notification: Notification) {
+    needsUpdateFocus = currentEditor?.webView.isFirstResponder == true
+    currentEditor?.cancelCompletion()
+    currentEditor?.bridge.core.handleFocusLost()
+  }
+
+  func windowDidResize(_ notification: Notification) {
+    currentEditor?.cancelCompletion()
+  }
+}
+
+// MARK: - NSMenuItemValidation
+
+extension FolderWindowController: NSMenuItemValidation {
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    switch menuItem.action {
+    case #selector(goBackInFolder(_:)):
+      return host.history.backTarget(exists: FolderPaths.fileExists) != nil
+    case #selector(goForwardInFolder(_:)):
+      return host.history.forwardTarget(exists: FolderPaths.fileExists) != nil
+    default:
+      return true
+    }
   }
 }
 
@@ -153,9 +308,26 @@ extension FolderWindowController: NSToolbarDelegate {
 // MARK: - Private
 
 private extension FolderWindowController {
+  /// The file's name as the title and its place in the folder as the subtitle, or the folder name with no file open.
+  func updateTitle() {
+    guard let window else {
+      return
+    }
+
+    if let fileURL = host.current?.document.fileURL {
+      window.title = fileURL.lastPathComponent
+      window.subtitle = session.locationDescription(of: fileURL)
+      window.representedURL = fileURL
+    } else {
+      window.title = session.folderName
+      window.subtitle = ""
+      window.representedURL = session.rootURL // Folder icon in the title bar; ⌘-click shows the path
+    }
+  }
+
   func makeSplitViewController() -> NSSplitViewController {
-    let sidebarView = FolderSidebarView(session: session) { [weak self] url in
-      self?.openFile(url)
+    let sidebarView = FolderSidebarView(session: session) { [weak self] url, focusEditor in
+      self?.openFile(url, focusEditor: focusEditor)
     }
 
     let sidebarController = NSHostingController(rootView: sidebarView)
@@ -166,9 +338,6 @@ private extension FolderWindowController {
     sidebarItem.minimumThickness = Layout.minimumSidebarWidth
     sidebarItem.maximumThickness = Layout.maximumSidebarWidth
     sidebarItem.canCollapse = true
-
-    let contentController = NSHostingController(rootView: FolderPlaceholderView())
-    contentController.sizingOptions = []
 
     let contentItem = NSSplitViewItem(viewController: contentController)
     contentItem.minimumThickness = 300

@@ -30,6 +30,11 @@ extension NSApplication {
       return editor
     }
 
+    // FOLDERS: The editor showing in a folder window
+    if let editor = FolderWindowController.currentEditor(in: keyWindow ?? mainWindow) {
+      return editor
+    }
+
     return mainWindow?.contentViewController as? EditorViewController
   }
 

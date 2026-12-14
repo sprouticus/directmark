@@ -17,8 +17,12 @@ enum FolderStrings {
   static let noFilesMessage = "This folder has no .md, .markdown or .mdown files."
   static let cannotOpenTitle = "Can't Open Folder"
 
-  static let placeholderTitle = "Select a file in the sidebar."
-  static let placeholderMessage = "Files open in their own window for now."
+  static let placeholderTitle = "No File Open"
+  static let placeholderMessage = "Choose a file in the sidebar to start editing."
+
+  static let goMenuTitle = "Go"
+  static let backMenuTitle = "Back"
+  static let forwardMenuTitle = "Forward"
 
   static func fileCount(_ count: Int) -> String {
     count == 1 ? "1 file" : "\(count.formatted()) files"

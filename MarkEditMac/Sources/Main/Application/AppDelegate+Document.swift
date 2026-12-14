@@ -123,12 +123,12 @@ extension AppDelegate {
 
   func toggleDocumentWindowVisibility() {
     // Order out immaterial windows like settings, about...
-    for window in NSApp.windows where !(window is EditorWindow) {
+    for window in NSApp.windows where !window.isDocumentWindow { // FOLDERS: Folder windows count
       window.orderOut(nil)
     }
 
     let windows = NSApp.windows.filter {
-      $0 is EditorWindow
+      $0.isDocumentWindow // FOLDERS: Folder windows count
     }
 
     if windows.isEmpty {
@@ -140,7 +140,7 @@ extension AppDelegate {
     } else {
       // Ensure one editor window is key and ordered front, if exists, called after NSApp.activate
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
-        let windows = NSApp.windows.filter { $0 is EditorWindow }
+        let windows = NSApp.windows.filter { $0.isDocumentWindow } // FOLDERS: Folder windows count
         if (windows.allSatisfy { !$0.isKeyWindow }) {
           windows.first?.makeKeyAndOrderFront(nil)
         }

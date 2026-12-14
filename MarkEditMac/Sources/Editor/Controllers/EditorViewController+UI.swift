@@ -99,7 +99,7 @@ extension EditorViewController {
   }
 
   func configureToolbar() {
-    if view.window?.toolbar?.delegate !== self {
+    if view.window?.toolbar?.delegate !== self, !(view.window is FolderWindow) { // FOLDERS: Keep the folder toolbar
       let toolbar = NSToolbar(identifier: "EditorToolbar")
       toolbar.displayMode = .iconOnly
       toolbar.delegate = self

@@ -59,7 +59,8 @@ final class EditorPreloader {
       $0.contentViewController as? EditorViewController
     }
 
-    return controllers.filter { $0 !== preloadedController } + [preloadedController].compactMap { $0 }
+    let folderControllers = FolderWindowController.allEditors // FOLDERS: Editors in folder windows
+    return controllers.filter { $0 !== preloadedController } + folderControllers + [preloadedController].compactMap { $0 }
   }
 
   // MARK: - Private

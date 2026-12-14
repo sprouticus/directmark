@@ -1,0 +1,153 @@
+//
+//  FolderContentViewController.swift
+//  MarkEditMac
+//
+//  Created by Lesley Yarbrough on 12/13/26.
+//
+
+import AppKit
+import SwiftUI
+
+/**
+ The right side of a folder window: the open file's editor, or the empty state before a file is picked.
+
+ While a file switch runs, a transparent cover sits on top. It takes every keystroke and click,
+ so nothing typed lands in the file being left. The keystrokes go to the new file's editor once it shows.
+ */
+@MainActor
+final class FolderContentViewController: NSViewController {
+  private(set) var editor: EditorViewController?
+
+  private let placeholder = NSHostingView(rootView: FolderPlaceholderView())
+  private let inputCover = FolderInputCover()
+
+  var isBlockingInput: Bool {
+    inputCover.superview != nil
+  }
+
+  /// Keystrokes held during the current switch, waiting for the new file's editor.
+  var heldKeyCount: Int {
+    inputCover.heldKeyCount
+  }
+
+  /// True when the keyboard focus is in the editor, including its find panel.
+  var editorHasFocus: Bool {
+    guard let editor, let responder = view.window?.firstResponder as? NSView else {
+      return false
+    }
+
+    return responder.isDescendant(of: editor.view)
+  }
+
+  override func loadView() {
+    let container = NSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+    placeholder.frame = container.bounds
+    placeholder.autoresizingMask = [.width, .height]
+    container.addSubview(placeholder)
+    view = container
+  }
+
+  /// Puts `editor` on screen in place of the current one, or the empty state for nil.
+  func show(_ editor: EditorViewController?) {
+    guard editor !== self.editor else {
+      return
+    }
+
+    if let previous = self.editor {
+      previous.view.removeFromSuperview()
+      previous.removeFromParent()
+    }
+
+    self.editor = editor
+    placeholder.isHidden = editor != nil
+
+    guard let editor else {
+      return
+    }
+
+    addChild(editor)
+    editor.view.frame = view.bounds
+    editor.view.autoresizingMask = [.width, .height]
+
+    if isBlockingInput {
+      view.addSubview(editor.view, positioned: .below, relativeTo: inputCover)
+    } else {
+      view.addSubview(editor.view)
+    }
+  }
+
+  /// Stops the editor on screen from taking clicks. With `takeFocus`, it also stops it taking keystrokes,
+  /// which are held for later; without it, the keyboard focus stays where it is, such as in the sidebar.
+  func beginBlockingInput(takeFocus: Bool) {
+    if !isBlockingInput {
+      inputCover.frame = view.bounds
+      inputCover.autoresizingMask = [.width, .height]
+      view.addSubview(inputCover)
+    }
+
+    if takeFocus && view.window?.firstResponder !== inputCover {
+      view.window?.makeFirstResponder(inputCover)
+    }
+  }
+
+  /// Removes the cover. With `focusEditor`, puts the cursor in the editor on screen and types the held keys there.
+  func endBlockingInput(focusEditor: Bool) {
+    guard isBlockingInput else {
+      return
+    }
+
+    let heldEvents = inputCover.takeHeldEvents()
+    let coverHadFocus = view.window?.firstResponder === inputCover
+    inputCover.removeFromSuperview()
+
+    guard let window = view.window, let editor else {
+      return
+    }
+
+    guard focusEditor || coverHadFocus else {
+      return
+    }
+
+    editor.refreshEditFocus()
+
+    // Keys typed during the switch, in order, now that the new editor has focus
+    for event in heldEvents {
+      window.sendEvent(event)
+    }
+  }
+
+  func focusEditor() {
+    editor?.refreshEditFocus()
+  }
+}
+
+/// A transparent view that swallows clicks and holds key presses while a file switch runs.
+private final class FolderInputCover: NSView {
+  private var heldEvents: [NSEvent] = []
+
+  override var acceptsFirstResponder: Bool {
+    true
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    // Inside the cover's own bounds, take the click so it can't reach the editor underneath
+    frame.contains(point) ? self : nil
+  }
+
+  override func mouseDown(with event: NSEvent) {}
+
+  override func rightMouseDown(with event: NSEvent) {}
+
+  override func keyDown(with event: NSEvent) {
+    heldEvents.append(event)
+  }
+
+  var heldKeyCount: Int {
+    heldEvents.count
+  }
+
+  func takeHeldEvents() -> [NSEvent] {
+    defer { heldEvents.removeAll() }
+    return heldEvents
+  }
+}

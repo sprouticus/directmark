@@ -192,7 +192,7 @@ extension EditorDocument {
   }
 
   override func close() {
-    if !isTerminating {
+    if !isTerminating && !FolderWindowController.isHolding(self) { // FOLDERS: Folder files skip Reopen Closed Tab
       saveToClosedTabHistory()
     }
 
@@ -201,6 +201,24 @@ extension EditorDocument {
     }
 
     super.close()
+  }
+
+  // FOLDERS: A file held by a folder window shows in that window
+  override func showWindows() {
+    if FolderWindowController.show(self) {
+      return
+    }
+
+    super.showWindows()
+  }
+}
+
+// MARK: - Folder Windows
+
+extension EditorDocument {
+  // FOLDERS: Folder windows give each file its own editor without building a window for it
+  func setFolderHostViewController(_ controller: EditorViewController?) {
+    hostViewController = controller
   }
 }
 
