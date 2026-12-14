@@ -1,0 +1,30 @@
+//
+//  FolderStrings.swift
+//  MarkEditMac
+//
+//  Created by Lesley Yarbrough on 12/13/26.
+//
+
+import Foundation
+
+/// Every word folder windows show, in one place. English only for now.
+enum FolderStrings {
+  static let openFolderMenuTitle = "Open Folder…"
+  static let openPanelPrompt = "Open"
+
+  static let loading = "Loading…"
+  static let noFilesTitle = "No Markdown Files"
+  static let noFilesMessage = "This folder has no .md, .markdown or .mdown files."
+  static let cannotOpenTitle = "Can't Open Folder"
+
+  static let placeholderTitle = "Select a file in the sidebar."
+  static let placeholderMessage = "Files open in their own window for now."
+
+  static func fileCount(_ count: Int) -> String {
+    count == 1 ? "1 file" : "\(count.formatted()) files"
+  }
+
+  static func truncatedNotice(limit: Int) -> String {
+    "Showing the first \(limit.formatted()) files."
+  }
+}
