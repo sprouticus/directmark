@@ -93,6 +93,14 @@ struct FolderHistory: Equatable {
     trim()
   }
 
+  /// Follows a rename: `oldURL`, or anything inside it if it's a folder, becomes the same place under `newURL`.
+  mutating func replace(_ oldURL: URL, with newURL: URL) {
+    let remap: (URL) -> URL = { FolderPaths.replacingPrefix(of: $0, from: oldURL, to: newURL).map(FolderPaths.normalized) ?? $0 }
+    backList = Self.removingRepeats(backList.map(remap))
+    forwardList = Self.removingRepeats(forwardList.map(remap))
+    current = current.map(remap)
+  }
+
   /// Forgets a file everywhere except as the current one, such as after it's deleted.
   mutating func remove(_ url: URL) {
     backList.removeAll { $0 == url }

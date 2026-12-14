@@ -208,7 +208,7 @@ final class FolderSession {
       return nil
     }
 
-    return Self.find(url, in: result.root.children)
+    return Self.path(to: Self.comparablePath(url), in: result.root.children)?.last
   }
 }
 
@@ -242,19 +242,5 @@ private extension FolderSession {
 
   static func files(in nodes: [FolderNode]) -> [FolderNode] {
     nodes.flatMap { $0.isFolder ? files(in: $0.children) : [$0] }
-  }
-
-  static func find(_ url: URL, in nodes: [FolderNode]) -> FolderNode? {
-    for node in nodes {
-      if node.url == url {
-        return node
-      }
-
-      if node.isFolder, let match = find(url, in: node.children) {
-        return match
-      }
-    }
-
-    return nil
   }
 }

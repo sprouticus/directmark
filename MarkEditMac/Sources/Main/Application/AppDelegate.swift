@@ -241,6 +241,8 @@ extension AppDelegate {
       return
     }
 
+    urls.forEach { FolderWindowController.openIfFolder($0) } // FOLDERS: Folders, such as one dropped on the Dock icon
+
     for url in urls {
       // https://github.com/MarkEdit-app/MarkEdit/wiki/Manual#using-url-schemes
       let components = URLComponents(url: url, resolvingAgainstBaseURL: false)

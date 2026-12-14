@@ -25,12 +25,25 @@ enum FolderStrings {
   static let placeholderTitle = "No File Open"
   static let placeholderMessage = "Choose a file in the sidebar to start editing."
 
+  static let deletedSubtitle = "Deleted from disk"
+  static let movedToTrashSubtitle = "Moved to the Trash"
+
+  static let showSidebarMenuTitle = "Show Sidebar"
+  static let filterFilesMenuTitle = "Filter Files"
+
+  static let renameInvalidCharacters = "A name can’t contain “/” or “:”."
+  static let renameHiddenName = "A name can’t start with “.”, because that hides the item."
+
   static let goMenuTitle = "Go"
   static let backMenuTitle = "Back"
   static let forwardMenuTitle = "Forward"
 
   static func fileCount(_ count: Int) -> String {
     count == 1 ? "1 file" : "\(count.formatted()) files"
+  }
+
+  static func movedSubtitle(to folderName: String) -> String {
+    "Moved to \(folderName)"
   }
 
   static func truncatedNotice(limit: Int) -> String {

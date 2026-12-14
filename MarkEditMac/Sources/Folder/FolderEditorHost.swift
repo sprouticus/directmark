@@ -38,7 +38,8 @@ protocol FolderEditorHostDelegate: AnyObject {
 @MainActor
 final class FolderEditorHost {
   final class Entry {
-    let url: URL
+    /// Where the file is now. Follows renames and moves.
+    fileprivate(set) var url: URL
     let document: EditorDocument
     let editor: EditorViewController
 
@@ -63,6 +64,9 @@ final class FolderEditorHost {
   /// The window controller that moves to whichever document is on screen.
   weak var windowController: NSWindowController?
 
+  /// The folder the window shows. Files moved out of it are closed once they're off screen.
+  var rootURL: URL?
+
   var saver: Saver = FolderEditorHost.save
 
   private(set) var history = FolderHistory()
@@ -76,6 +80,8 @@ final class FolderEditorHost {
   private var pending: Request?
   private var inFlight: Request?
   private var focusRequested = false
+  private var hasBlockedInput = false
+  private var needsReconcile = false
   private var idleContinuations: [CheckedContinuation<Void, Never>] = []
 
   var openFiles: [URL] {
@@ -112,7 +118,12 @@ final class FolderEditorHost {
       pending = url == inFlight?.url ? nil : request
       if request.focusEditor {
         focusRequested = true
-        delegate?.folderEditorHost(self, willSwitchTakingFocus: true)
+      }
+
+      // The editor stops taking input for the switch, unless it already has for an earlier request
+      if request.focusEditor || !hasBlockedInput {
+        hasBlockedInput = true
+        delegate?.folderEditorHost(self, willSwitchTakingFocus: request.focusEditor)
       }
 
       return
@@ -129,6 +140,7 @@ final class FolderEditorHost {
     isSwitching = true
     pending = request
     focusRequested = request.focusEditor
+    hasBlockedInput = true
     delegate?.folderEditorHost(self, willSwitchTakingFocus: request.focusEditor)
 
     Task {
@@ -148,6 +160,38 @@ final class FolderEditorHost {
     if let url = history.forwardTarget(exists: FolderPaths.fileExists) {
       open(Request(url: url, move: .forward, focusEditor: false))
     }
+  }
+
+  /**
+   Catches up with files that were renamed, moved or deleted on disk, by this app or another.
+
+   A file renamed or moved within the folder keeps its editor, undo and place in the history.
+   One moved out of the folder or deleted is closed if it's off screen; the file on screen stays
+   until the window switches away from it, so nothing disappears while it's being edited.
+   Runs between switches, never during one.
+   */
+  func reconcile() async {
+    guard !isClosed else {
+      return
+    }
+
+    needsReconcile = true
+    if isSwitching {
+      await waitUntilIdle()
+      return
+    }
+
+    isSwitching = true
+    await drain()
+  }
+
+  /// True when the file is in the window's folder and still on disk.
+  func isInFolder(_ url: URL) -> Bool {
+    guard let rootURL else {
+      return true
+    }
+
+    return FolderPaths.isWithin(url, folder: rootURL) && FolderPaths.fileExists(url)
   }
 
   /// Waits until no switch is running.
@@ -245,7 +289,16 @@ extension FolderEditorHost {
 
 private extension FolderEditorHost {
   func drain() async {
-    while let request = pending {
+    while needsReconcile || pending != nil {
+      if needsReconcile {
+        needsReconcile = false
+        await followMovedFiles()
+      }
+
+      guard let request = pending else {
+        continue
+      }
+
       pending = nil
       inFlight = request
       await perform(request)
@@ -254,6 +307,7 @@ private extension FolderEditorHost {
       if pending == nil {
         let focusEditor = focusRequested
         focusRequested = false
+        hasBlockedInput = false
         delegate?.folderEditorHost(self, didFinishSwitchingFocusingEditor: focusEditor)
       }
 
@@ -350,7 +404,62 @@ private extension FolderEditorHost {
     return entry
   }
 
+  /// Re-files each held file under its current location, then closes those that left the folder while off screen.
+  func followMovedFiles() async {
+    var currentMoved = false
+    for entry in Array(entries.values) {
+      guard let fileURL = entry.document.fileURL.map(FolderPaths.normalized), fileURL != entry.url else {
+        continue
+      }
+
+      let oldURL = entry.url
+      entries[oldURL] = nil
+      entry.url = fileURL
+      entries[fileURL] = entry
+      cache.replace(oldURL, with: fileURL)
+
+      if rootURL.map({ FolderPaths.isWithin(fileURL, folder: $0) }) ?? true {
+        history.replace(oldURL, with: fileURL)
+      } else {
+        history.remove(oldURL)
+      }
+
+      currentMoved = currentMoved || entry === current
+    }
+
+    if currentMoved {
+      delegate?.folderEditorHost(self, didShow: current)
+    }
+
+    await closeFilesOutsideFolder()
+  }
+
+  /// Saves and closes files that are off screen and no longer in the folder. A deleted file with unsaved edits stays.
+  func closeFilesOutsideFolder() async {
+    for entry in Array(entries.values) where entry !== current && !isInFolder(entry.url) {
+      let deleted = !FolderPaths.fileExists(entry.url)
+      if deleted && entry.document.isDocumentEdited {
+        continue
+      }
+
+      if !deleted {
+        guard (try? await saver(entry.document)) != nil else {
+          continue
+        }
+      }
+
+      // The window may have switched to it while saving
+      if entry !== current, entries[entry.url] === entry {
+        history.remove(entry.url)
+        close(entry, keepingEditor: true)
+      }
+    }
+  }
+
   func closeExtraFiles() async {
+    // A file that left the folder closes as soon as it's off screen
+    await closeFilesOutsideFolder()
+
     let keep = Set([current?.url].compactMap { $0 })
     for url in cache.filesToClose(keeping: keep) {
       guard let entry = entries[url] else {

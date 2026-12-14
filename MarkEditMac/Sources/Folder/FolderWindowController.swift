@@ -33,6 +33,7 @@ final class FolderWindowController: NSWindowController {
   private static let toolbarIdentifier = NSToolbar.Identifier("FolderWindowToolbar")
 
   private let contentController = FolderContentViewController()
+  private var watcher: FolderWatcher?
   private(set) lazy var sidebarController = FolderSidebarViewController(session: session)
   private var needsUpdateFocus = false
 
@@ -64,12 +65,26 @@ final class FolderWindowController: NSWindowController {
     let controller = FolderWindowController(session: FolderSession(rootURL: folderURL))
     openControllers.append(controller)
     controller.showWindow(nil)
+    controller.startWatching()
 
     Task {
       await controller.session.reload()
     }
 
     return controller
+  }
+
+  /// Opens `url` in a folder window if it's a folder (not a package such as a .textbundle). Returns whether it did.
+  @discardableResult
+  static func openIfFolder(_ url: URL) -> Bool {
+    guard url.isFileURL,
+          let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey]),
+          values.isDirectory == true, values.isPackage != true else {
+      return false
+    }
+
+    open(folder: url)
+    return true
   }
 
   init(session: FolderSession) {
@@ -92,6 +107,7 @@ final class FolderWindowController: NSWindowController {
 
     host.delegate = self
     host.windowController = self
+    host.rootURL = session.rootURL
 
     window.delegate = self
     window.contentViewController = makeSplitViewController()
@@ -134,6 +150,28 @@ final class FolderWindowController: NSWindowController {
   override func synchronizeWindowTitleWithDocumentName() {
     super.synchronizeWindowTitleWithDocumentName()
     updateTitle()
+
+    // The file on screen was renamed, moved or deleted: catch up now rather than wait for the folder scan
+    if let current = host.current, current.document.fileURL.map(FolderPaths.normalized) != current.url || !host.isInFolder(current.url) {
+      Task {
+        await refreshFromDisk()
+      }
+    }
+  }
+
+  /// Scans the folder again and follows held files that moved, such as after a change in Finder.
+  func refreshFromDisk() async {
+    await session.reload()
+    await host.reconcile()
+    updateTitle()
+  }
+
+  @objc func focusSidebarFilter(_ sender: Any?) {
+    if let sidebarItem = splitViewController?.splitViewItems.first, sidebarItem.isCollapsed {
+      sidebarItem.isCollapsed = false
+    }
+
+    sidebarController.focusFilter()
   }
 
   @objc func goBackInFolder(_ sender: Any?) {
@@ -252,6 +290,8 @@ extension FolderWindowController: NSWindowDelegate {
   }
 
   func windowWillClose(_ notification: Notification) {
+    watcher?.stop()
+    watcher = nil
     Self.openControllers.removeAll { $0 === self }
   }
 
@@ -292,6 +332,8 @@ extension FolderWindowController: NSMenuItemValidation {
       return host.history.backTarget(exists: FolderPaths.fileExists) != nil
     case #selector(goForwardInFolder(_:)):
       return host.history.forwardTarget(exists: FolderPaths.fileExists) != nil
+    case #selector(focusSidebarFilter(_:)):
+      return true
     default:
       return true
     }
@@ -330,12 +372,46 @@ private extension FolderWindowController {
 
     if let fileURL = host.current?.document.fileURL {
       window.title = fileURL.lastPathComponent
-      window.subtitle = session.locationDescription(of: fileURL)
+      window.subtitle = subtitle(for: fileURL)
       window.representedURL = fileURL
     } else {
       window.title = session.folderName
       window.subtitle = ""
       window.representedURL = session.rootURL // Folder icon in the title bar; ⌘-click shows the path
+    }
+  }
+
+  /// Where the file is: its place in the folder, or where it went if it left the folder.
+  func subtitle(for fileURL: URL) -> String {
+    guard FolderPaths.fileExists(fileURL) else {
+      return FolderStrings.deletedSubtitle
+    }
+
+    guard FolderPaths.isWithin(fileURL, folder: session.rootURL) else {
+      if fileURL.pathComponents.contains(".Trash") {
+        return FolderStrings.movedToTrashSubtitle
+      }
+
+      let folder = fileURL.deletingLastPathComponent().path(percentEncoded: false)
+      return FolderStrings.movedSubtitle(to: FileManager.default.displayName(atPath: folder))
+    }
+
+    return session.locationDescription(of: fileURL)
+  }
+
+  var splitViewController: NSSplitViewController? {
+    contentViewController as? NSSplitViewController
+  }
+
+  func startWatching() {
+    watcher = FolderWatcher(url: session.rootURL) { [weak self] in
+      guard let self else {
+        return
+      }
+
+      Task {
+        await self.refreshFromDisk()
+      }
     }
   }
 

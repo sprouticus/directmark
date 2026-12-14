@@ -40,7 +40,8 @@ final class FolderShortcutTests: XCTestCase {
 
   override func setUp() async throws {
     try await super.setUp()
-    NSApp.appDelegate?.moveShortcutsForFolders()
+    // Tests skip part of launch, so add the folder menu items here; adding them twice changes nothing
+    NSApp.appDelegate?.installFolderMenuItems()
   }
 
   override func tearDown() async throws {
@@ -65,9 +66,19 @@ final class FolderShortcutTests: XCTestCase {
     let counts = items.reduce(into: [Shortcut: Int]()) { $0[Shortcut(of: $1), default: 0] += 1 }
 
     XCTAssertNil(counts[Shortcut("p", [.command])], "⌘P is free for Quick Open")
-    XCTAssertNil(counts[Shortcut("s", [.control, .command])], "⌃⌘S is free for Toggle Sidebar")
+    XCTAssertEqual(counts[Shortcut("s", [.control, .command])], 1, "Only Show Sidebar uses ⌃⌘S")
+    XCTAssertEqual(counts[Shortcut("j", [.option, .command])], 1, "Only Filter Files uses ⌥⌘J")
     XCTAssertEqual(counts[Shortcut("p", [.option, .command])], 1, "Only Print uses ⌥⌘P")
     XCTAssertEqual(counts[Shortcut("x", [.shift, .command])], 1, "Only Strikethrough uses ⇧⌘X")
+  }
+
+  func testSidebarAndFilterItemsAreInTheViewMenu() throws {
+    let viewMenu = try XCTUnwrap(AppDelegate.viewMenu)
+    let sidebar = try XCTUnwrap(viewMenu.items.first { $0.action == #selector(NSSplitViewController.toggleSidebar(_:)) })
+    let filter = try XCTUnwrap(viewMenu.items.first { $0.action == #selector(FolderWindowController.focusSidebarFilter(_:)) })
+
+    XCTAssertEqual(Shortcut(of: sidebar), Shortcut("s", [.control, .command]))
+    XCTAssertEqual(Shortcut(of: filter), Shortcut("j", [.option, .command]))
   }
 
   func testStrikethroughTooltipMatchesTheMenu() {
@@ -79,7 +90,7 @@ final class FolderShortcutTests: XCTestCase {
     let editor = try await makeEditor(text: "# Title\n\nword", selection: .init(anchor: 0, head: 0))
 
     // With the cursor in the editor, the page must not use these, so WebKit hands them on to the menu
-    for (key, modifiers) in [("p", ""), ("x", "shiftKey: true"), ("s", "ctrlKey: true"), ("p", "altKey: true")] {
+    for (key, modifiers) in [("p", ""), ("x", "shiftKey: true"), ("s", "ctrlKey: true"), ("p", "altKey: true"), ("j", "altKey: true")] {
       let taken = try await editorTakesKey(key, modifiers: modifiers, in: editor)
       XCTAssertFalse(taken, "The editor must not use ⌘\(key) with \(modifiers)")
     }

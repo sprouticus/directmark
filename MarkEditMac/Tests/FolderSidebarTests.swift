@@ -112,6 +112,19 @@ final class FolderSidebarTests: XCTestCase {
     XCTAssertEqual(controller.sidebarController.outlineView.selectedRow, row)
   }
 
+  func testFilterFilesShowsAHiddenSidebarAndFocusesTheField() throws {
+    let controller = try XCTUnwrap(controller)
+    let split = try XCTUnwrap(controller.window?.contentViewController as? NSSplitViewController)
+    let sidebarItem = try XCTUnwrap(split.splitViewItems.first)
+
+    sidebarItem.isCollapsed = true
+    controller.focusSidebarFilter(nil)
+
+    XCTAssertFalse(sidebarItem.isCollapsed)
+    let editor = controller.window?.firstResponder as? NSText
+    XCTAssertIdentical(editor?.delegate as AnyObject?, controller.sidebarController.filterField)
+  }
+
   func testAFolderMadeInTheWindowStaysListedWhileEmpty() async throws {
     let controller = try XCTUnwrap(controller)
     let made = try XCTUnwrap(root).appending(path: "made", directoryHint: .isDirectory)

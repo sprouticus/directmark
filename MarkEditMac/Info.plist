@@ -131,6 +131,19 @@
 			<key>NSDocumentClass</key>
 			<string>$(PRODUCT_MODULE_NAME).EditorDocument</string>
 		</dict>
+		<!-- FOLDERS: Folders dropped on the Dock icon open in a folder window. Alternate, so the app never becomes the default for folders. -->
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Folder</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.folder</string>
+			</array>
+		</dict>
 	</array>
 	<key>NSAppleScriptEnabled</key>
 	<true/>

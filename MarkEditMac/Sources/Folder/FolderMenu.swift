@@ -30,7 +30,44 @@ extension AppDelegate {
     fileMenu.insertItem(item, at: openIndex.map { $0 + 1 } ?? 0)
 
     installGoMenu()
+    installViewMenuItems()
     moveShortcutsForFolders()
+  }
+
+  /// Adds View › Show Sidebar (⌃⌘S) and View › Filter Files (⌥⌘J) at the top of the View menu.
+  ///
+  /// Both go to the key folder window through the responder chain, so they're disabled in other windows.
+  /// The split view controller renames Show Sidebar to Hide Sidebar while the sidebar shows.
+  func installViewMenuItems() {
+    guard let viewMenu = Self.viewMenu,
+          !(viewMenu.items.contains { $0.action == #selector(NSSplitViewController.toggleSidebar(_:)) }) else {
+      return
+    }
+
+    let sidebarItem = NSMenuItem(
+      title: FolderStrings.showSidebarMenuTitle,
+      action: #selector(NSSplitViewController.toggleSidebar(_:)),
+      keyEquivalent: "s"
+    )
+    sidebarItem.keyEquivalentModifierMask = [.control, .command]
+
+    let filterItem = NSMenuItem(
+      title: FolderStrings.filterFilesMenuTitle,
+      action: #selector(FolderWindowController.focusSidebarFilter(_:)),
+      keyEquivalent: "j"
+    )
+    filterItem.keyEquivalentModifierMask = [.option, .command]
+
+    viewMenu.insertItem(sidebarItem, at: 0)
+    viewMenu.insertItem(filterItem, at: 1)
+    viewMenu.insertItem(.separator(), at: 2)
+  }
+
+  /// MarkEdit's View menu, found by its Enter Full Screen item since the storyboard has no outlet for it.
+  static var viewMenu: NSMenu? {
+    NSApp.mainMenu?.items.compactMap(\.submenu).first { menu in
+      menu.items.contains { $0.action == #selector(NSWindow.toggleFullScreen(_:)) }
+    }
   }
 
   /// Frees ⌘P for Quick Open and ⌃⌘S for Toggle Sidebar, in every window:

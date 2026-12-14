@@ -31,6 +31,11 @@ struct FolderEditorCache: Equatable {
     files.append(url)
   }
 
+  /// Follows a rename: `oldURL`, or anything inside it if it's a folder, becomes the same place under `newURL`.
+  mutating func replace(_ oldURL: URL, with newURL: URL) {
+    files = files.map { FolderPaths.replacingPrefix(of: $0, from: oldURL, to: newURL).map(FolderPaths.normalized) ?? $0 }
+  }
+
   mutating func remove(_ url: URL) {
     files.removeAll { $0 == url }
   }
