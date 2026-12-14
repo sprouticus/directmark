@@ -150,6 +150,28 @@ final class FolderRestorationTests: XCTestCase {
     XCTAssertNil(restored.host.current)
   }
 
+  /// Whether windows come back is decided by macOS when the app quits, from NSQuitAlwaysKeepsWindows,
+  /// the key MarkEdit's "Quit always keeps windows" setting writes. That needs a real quit and relaunch,
+  /// which a test can't do; this checks that folder windows have no other way back.
+  func testFolderWindowsComeBackOnlyThroughTheSystemsRestoration() async throws {
+    let root = try XCTUnwrap(root)
+    let controller = try await openWindow(root)
+    try await open(root.appending(path: "alpha.md"), in: controller)
+    controller.sidebarWidth = 300
+
+    AppPreferences.General.quitAlwaysKeepsWindows = false
+    XCTAssertFalse(ApplicationEnvironment.preferences.bool(forKey: "NSQuitAlwaysKeepsWindows"))
+    AppPreferences.General.quitAlwaysKeepsWindows = true
+    XCTAssertTrue(ApplicationEnvironment.preferences.bool(forKey: "NSQuitAlwaysKeepsWindows"))
+
+    // Nothing about open folder windows is kept in preferences, where it would outlive the setting
+    let folderName = root.lastPathComponent
+    for defaults in [ApplicationEnvironment.preferences, UserDefaults.standard] {
+      let stored = defaults.dictionaryRepresentation().filter { "\($0.value)".contains(folderName) }
+      XCTAssertEqual(Array(stored.keys), [], "Folder windows are saved only in the window's restorable state")
+    }
+  }
+
   func testTheWindowRestoresAsAFolderWindowWhileShowingAFile() async throws {
     let root = try XCTUnwrap(root)
     let controller = try await openWindow(root)
