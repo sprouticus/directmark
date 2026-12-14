@@ -17,6 +17,8 @@ PRODUCT_BUNDLE_IDENTIFIER = app.cyan.markedit-dev
 // FOLDERS: App name (file, menu bar, Dock), overridden in Local.xcconfig. The module stays MarkEdit.
 APP_PRODUCT_NAME = MarkEdit
 INFOPLIST_KEY_CFBundleDisplayName = $(APP_PRODUCT_NAME)
+// FOLDERS: App icon, overridden in Local.xcconfig.
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
 REGISTER_APP_GROUPS = NO
 
 MARKETING_VERSION = 1.38.0

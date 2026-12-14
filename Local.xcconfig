@@ -17,3 +17,6 @@ DEVELOPMENT_TEAM =
 
 // Version of the fork, separate from MarkEdit's.
 MARKETING_VERSION = 0.1.0
+
+// App icon: DirectMarkIcon.icon in MarkEditMac/Resources (MarkEdit's AppIcon.icon is left as is).
+ASSETCATALOG_COMPILER_APPICON_NAME = DirectMarkIcon

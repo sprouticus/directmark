@@ -30,6 +30,8 @@
             { "path": "<PROJECT>/CoreEditor/dist/index.html", "encoding": "utf8", "target-membership": [ "MarkEditMac/resources" ] },
             { "path": "Assets.xcassets", "target-membership": [ "MarkEditMac/resources" ] },
             { "path": "AppIcon.icon", "target-membership": [ "MarkEditMac/resources" ] },
+            // FOLDERS: DirectMark's own app icon, chosen in Local.xcconfig. AppIcon.icon stays as upstream ships it.
+            { "path": "DirectMarkIcon.icon", "target-membership": [ "MarkEditMac/resources" ] },
             { "path": "Localizable.xcstrings", "target-membership": [ "MarkEditMac/resources" ] },
             { "path": "MarkEdit.sdef", "target-membership": [ "MarkEditMac/resources" ] },
           ],
@@ -246,7 +248,8 @@
         },
       ],
       "build-settings": {
-        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        // FOLDERS: Icon name comes from Build.xcconfig (AppIcon) or Local.xcconfig (DirectMarkIcon).
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "$(inherited)",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "CLANG_ENABLE_MODULES": "YES",
         "CODE_SIGN_ENTITLEMENTS": "$(MARKEDITMAC_ENTITLEMENTS)",
