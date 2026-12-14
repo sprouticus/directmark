@@ -21,6 +21,15 @@ final class FolderSession {
   let rootURL: URL
   private(set) var state: State = .loading
 
+  /// Goes up each time the file tree changes, so the sidebar knows to reload.
+  private(set) var treeGeneration = 0
+
+  /// The text in the sidebar's filter field.
+  var filterText = ""
+
+  /// Folders made in this window. They stay listed while they have no markdown files.
+  private(set) var createdFolders: Set<URL> = []
+
   /// Folders whose contents are showing. Every folder starts collapsed.
   var expandedFolders: Set<URL> = []
 
@@ -37,33 +46,104 @@ final class FolderSession {
     FileManager.default.displayName(atPath: rootURL.path(percentEncoded: false))
   }
 
+  /// True while a filter narrows the tree.
+  var isFiltering: Bool {
+    FolderFilter.normalizedQuery(filterText) != nil
+  }
+
+  /// Every file in the tree, in sidebar order, for Quick Open.
+  var allFiles: [FolderNode] {
+    guard case .loaded(let result) = state else {
+      return []
+    }
+
+    return Self.files(in: result.root.children)
+  }
+
+  private var scanTask: Task<Void, Never>?
+  private var needsScan = false
+
   init(rootURL: URL) {
     self.rootURL = rootURL
   }
 
-  /// Scans the folder on a background thread, then updates `state`.
+  /**
+   Scans the folder on a background thread, then updates `state`. Returns once the tree is up to date.
+
+   Scans run one at a time; asking during a scan runs one more scan after it, however many times it's asked.
+   A scan that finds the same tree as before changes nothing, so saving a file doesn't redraw the sidebar.
+   */
   func reload() async {
-    let rootURL = self.rootURL
-    let task = Task.detached(priority: .userInitiated) {
-      try FolderScanner.scan(rootURL)
+    needsScan = true
+    if let scanTask {
+      await scanTask.value
+      return
     }
 
-    do {
-      state = .loaded(try await task.value)
-    } catch {
-      state = .failed(error.localizedDescription)
+    let task = Task {
+      await runScans()
     }
+
+    scanTask = task
+    await task.value
+  }
+
+  private func runScans() async {
+    while needsScan {
+      needsScan = false
+      let rootURL = self.rootURL
+      let keptFolders = createdFolders
+      let task = Task.detached(priority: .userInitiated) {
+        try FolderScanner.scan(rootURL, keptFolders: keptFolders)
+      }
+
+      let newState: State
+      do {
+        newState = .loaded(try await task.value)
+      } catch {
+        newState = .failed(error.localizedDescription)
+      }
+
+      if case .loaded(let old) = state, case .loaded(let new) = newState,
+         old.root == new.root, old.isTruncated == new.isTruncated {
+        continue
+      }
+
+      state = newState
+      treeGeneration += 1
+
+      // Forget made folders that no longer exist
+      createdFolders = createdFolders.filter(FolderPaths.fileExists)
+    }
+
+    scanTask = nil
+  }
+
+  /// Keeps a folder made in this window listed while it's empty.
+  func keepFolder(_ url: URL) {
+    createdFolders.insert(FolderPaths.normalized(url))
+  }
+
+  /**
+   Updates every stored location after a file or folder moved from `oldURL` to `newURL`,
+   so open folders, the highlight and kept folders follow a rename.
+   */
+  func noteMove(from oldURL: URL, to newURL: URL) {
+    let remap: (URL) -> URL = { FolderPaths.replacingPrefix(of: $0, from: oldURL, to: newURL) ?? $0 }
+    expandedFolders = Set(expandedFolders.map { Self.folderKey(remap($0)) })
+    createdFolders = Set(createdFolders.map(remap))
+    selection = selection.map(remap)
   }
 
   func isExpanded(_ folderURL: URL) -> Bool {
-    expandedFolders.contains(folderURL)
+    expandedFolders.contains(Self.folderKey(folderURL))
   }
 
   func setExpanded(_ folderURL: URL, _ expanded: Bool) {
     if expanded {
-      expandedFolders.insert(folderURL)
+      expandedFolders.insert(Self.folderKey(folderURL))
     } else {
-      expandedFolders.remove(folderURL)
+      expandedFolders.remove(Self.folderKey(folderURL))
     }
   }
 
@@ -83,8 +163,8 @@ final class FolderSession {
     let url = nodes?.last?.url ?? fileURL
     currentFile = url
 
-    for folder in nodes?.dropLast() ?? [] {
-      expandedFolders.insert(folder.url)
+    for folder in nodes?.dropLast() ?? [] where !isExpanded(folder.url) {
+      setExpanded(folder.url, true)
     }
 
     if selection != url {
@@ -136,8 +216,12 @@ final class FolderSession {
 
 private extension FolderSession {
   static func comparablePath(_ url: URL) -> String {
-    let path = FolderPaths.normalized(url).path(percentEncoded: false)
-    return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+    FolderPaths.comparablePath(url)
+  }
+
+  /// One spelling per folder, with or without a trailing slash, for the set of open folders.
+  static func folderKey(_ url: URL) -> URL {
+    URL(filePath: comparablePath(url), directoryHint: .isDirectory)
   }
 
   /// The nodes from the top level down to the one at `path`, if it's in the tree.
@@ -154,6 +238,10 @@ private extension FolderSession {
     }
 
     return nil
+  }
+
+  static func files(in nodes: [FolderNode]) -> [FolderNode] {
+    nodes.flatMap { $0.isFolder ? files(in: $0.children) : [$0] }
   }
 
   static func find(_ url: URL, in nodes: [FolderNode]) -> FolderNode? {

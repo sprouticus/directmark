@@ -17,6 +17,11 @@ enum FolderStrings {
   static let noFilesMessage = "This folder has no .md, .markdown or .mdown files."
   static let cannotOpenTitle = "Can't Open Folder"
 
+  static let noMatchesTitle = "No Matches"
+  static let noMatchesMessage = "No file names contain the filter text."
+  static let filterPlaceholder = "Filter"
+  static let sidebarAccessibilityLabel = "Files"
+
   static let placeholderTitle = "No File Open"
   static let placeholderMessage = "Choose a file in the sidebar to start editing."
 

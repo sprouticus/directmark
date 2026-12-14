@@ -7,7 +7,6 @@
 
 import AppKit
 import MarkEditKit
-import SwiftUI
 
 /**
  A window for one folder: a sidebar listing its markdown files, and the editor for the file picked there.
@@ -34,6 +33,7 @@ final class FolderWindowController: NSWindowController {
   private static let toolbarIdentifier = NSToolbar.Identifier("FolderWindowToolbar")
 
   private let contentController = FolderContentViewController()
+  private(set) lazy var sidebarController = FolderSidebarViewController(session: session)
   private var needsUpdateFocus = false
 
   /// Shows the Open dialog for choosing a folder, then opens it.
@@ -219,6 +219,20 @@ extension FolderWindowController: FolderEditorHostDelegate {
   }
 }
 
+// MARK: - FolderSidebarDelegate
+
+extension FolderWindowController: FolderSidebarDelegate {
+  func sidebar(_ sidebar: FolderSidebarViewController, openFile url: URL, focusEditor: Bool) {
+    openFile(url, focusEditor: focusEditor)
+  }
+
+  func sidebar(_ sidebar: FolderSidebarViewController, menuItemsFor url: URL?) -> [NSMenuItem] {
+    []
+  }
+
+  func sidebar(_ sidebar: FolderSidebarViewController, didRename url: URL, to name: String?) {}
+}
+
 // MARK: - NSWindowDelegate
 
 extension FolderWindowController: NSWindowDelegate {
@@ -326,12 +340,7 @@ private extension FolderWindowController {
   }
 
   func makeSplitViewController() -> NSSplitViewController {
-    let sidebarView = FolderSidebarView(session: session) { [weak self] url, focusEditor in
-      self?.openFile(url, focusEditor: focusEditor)
-    }
-
-    let sidebarController = NSHostingController(rootView: sidebarView)
-    sidebarController.sizingOptions = []
+    sidebarController.delegate = self
     sidebarController.view.frame.size.width = Layout.sidebarWidth
 
     let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebarController)

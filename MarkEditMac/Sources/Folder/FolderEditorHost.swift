@@ -398,6 +398,29 @@ enum FolderPaths {
     url.standardizedFileURL.resolvingSymlinksInPath()
   }
 
+  /// The path without a trailing slash, for comparing a folder's URL with its files'.
+  static func comparablePath(_ url: URL) -> String {
+    let path = normalized(url).path(percentEncoded: false)
+    return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+  }
+
+  /// True when `url` is `folder` or inside it.
+  static func isWithin(_ url: URL, folder: URL) -> Bool {
+    let path = comparablePath(url)
+    let folderPath = comparablePath(folder)
+    return path == folderPath || path.hasPrefix(folderPath == "/" ? "/" : folderPath + "/")
+  }
+
+  /// `url` with the `from` prefix replaced by `to`, if it's inside `from`, such as after renaming a folder.
+  static func replacingPrefix(of url: URL, from: URL, to: URL) -> URL? {
+    guard isWithin(url, folder: from) else {
+      return nil
+    }
+
+    let rest = comparablePath(url).dropFirst(comparablePath(from).count)
+    return URL(filePath: comparablePath(to) + rest, directoryHint: url.hasDirectoryPath ? .isDirectory : .notDirectory)
+  }
+
   static func fileExists(_ url: URL) -> Bool {
     FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
   }

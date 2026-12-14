@@ -29,12 +29,15 @@ enum FolderScanner {
   static let defaultFileLimit = 5_000
 
   /// Throws only when the folder itself can't be read. Unreadable subfolders are left out.
-  static func scan(_ rootURL: URL, fileLimit: Int = defaultFileLimit) throws -> FolderScanResult {
+  ///
+  /// Folders with no markdown files are left out, except those in `keptFolders`, such as folders just made in the window.
+  static func scan(_ rootURL: URL, fileLimit: Int = defaultFileLimit, keptFolders: Set<URL> = []) throws -> FolderScanResult {
     var budget = fileLimit
     var isTruncated = false
+    let keptPaths = Set(keptFolders.map(FolderPaths.comparablePath))
 
     let rootEntries = try entries(in: rootURL)
-    let children = walk(rootEntries, budget: &budget, isTruncated: &isTruncated)
+    let children = walk(rootEntries, keptPaths: keptPaths, budget: &budget, isTruncated: &isTruncated)
     let root = FolderNode(url: rootURL, name: rootURL.lastPathComponent, kind: .folder, children: children)
 
     return FolderScanResult(root: root, fileCount: fileLimit - budget, isTruncated: isTruncated)
@@ -104,7 +107,7 @@ private extension FolderScanner {
     }
   }
 
-  static func walk(_ entries: [Entry], budget: inout Int, isTruncated: inout Bool) -> [FolderNode] {
+  static func walk(_ entries: [Entry], keptPaths: Set<String>, budget: inout Int, isTruncated: inout Bool) -> [FolderNode] {
     let folders = entries.filter { $0.isFolder }.sorted(by: finderOrder)
     let files = entries.filter { !$0.isFolder }.sorted(by: finderOrder)
     var nodes: [FolderNode] = []
@@ -120,8 +123,8 @@ private extension FolderScanner {
         continue
       }
 
-      let children = walk(subEntries, budget: &budget, isTruncated: &isTruncated)
-      if !children.isEmpty {
+      let children = walk(subEntries, keptPaths: keptPaths, budget: &budget, isTruncated: &isTruncated)
+      if !children.isEmpty || keptPaths.contains(FolderPaths.comparablePath(folder.url)) {
         nodes.append(FolderNode(url: folder.url, name: folder.name, kind: .folder, children: children))
       }
     }
