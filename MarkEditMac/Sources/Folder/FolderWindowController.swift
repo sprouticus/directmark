@@ -54,6 +54,10 @@ final class FolderWindowController: NSWindowController {
   weak var viewModeEditor: EditorViewController?
   /// Reopening the window's file, folders, history and scroll position after a relaunch, while it runs.
   var restoreTask: Task<Void, Never>?
+  /// The line and column each editor last reported, for the status bar.
+  let lineColumns = NSMapTable<EditorViewController, FolderLineColumn>.weakToStrongObjects()
+  /// Counting the open file's words, while it waits or runs.
+  var wordCountTask: Task<Void, Never>?
   /// The editor the toolbar's MarkEdit and extension buttons act on.
   weak var toolbarEditor: EditorViewController?
 
@@ -169,6 +173,8 @@ final class FolderWindowController: NSWindowController {
 
     configureRestoration()
     applyTheme(.current, force: true)
+
+    updateStatusBar()
     updateTitle()
   }
 
@@ -177,6 +183,7 @@ final class FolderWindowController: NSWindowController {
     let palette = FolderPalette(theme: theme)
     window?.appearance = theme.resolvedAppearance
     window?.backgroundColor = palette.chromeColor
+    contentController.statusBar.update(themeName: theme.displayName, isDark: theme.isDark)
 
     guard force || palette != self.palette else {
       return
@@ -394,6 +401,8 @@ extension FolderWindowController: FolderEditorHostDelegate {
       rebindEditorToolbarItems()
     }
 
+    updateStatusBar()
+
     Task {
       await applyViewMode()
     }
@@ -459,6 +468,7 @@ extension FolderWindowController: NSWindowDelegate {
   }
 
   func windowWillClose(_ notification: Notification) {
+    wordCountTask?.cancel()
     window?.toolbar = nil // Leaves the toolbars other folder windows keep in step with
     watcher?.stop()
     watcher = nil

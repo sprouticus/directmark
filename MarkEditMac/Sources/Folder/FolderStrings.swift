@@ -52,12 +52,26 @@ enum FolderStrings {
   static let switchToDarkHelp = "Switch to Dark Appearance"
   static let themeToolbarLabel = "Theme"
 
+  static let savedStatus = "Saved"
+  static let editedStatus = "Edited"
+  static let lightMode = "Light"
+  static let darkMode = "Dark"
+  static let statusBarAccessibilityLabel = "Status"
+
   static let goMenuTitle = "Go"
   static let backMenuTitle = "Back"
   static let forwardMenuTitle = "Forward"
 
   static func fileCount(_ count: Int) -> String {
     count == 1 ? "1 file" : "\(count.formatted()) files"
+  }
+
+  static func wordCount(_ count: Int) -> String {
+    count == 1 ? "1 word" : "\(count.formatted()) words"
+  }
+
+  static func lineCount(_ count: Int) -> String {
+    count == 1 ? "1 line" : "\(count.formatted()) lines"
   }
 
   static func movedSubtitle(to folderName: String) -> String {

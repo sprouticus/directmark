@@ -203,6 +203,8 @@ extension EditorViewController: EditorModuleCoreDelegate {
     isDirty: Bool,
     selectedLineColumn: LineColumnInfo
   ) {
+    FolderWindowController.editorDidUpdate(self, contentEdited: contentEdited, lineColumn: compositionEnded ? selectedLineColumn : nil) // FOLDERS: Status bar
+
     if compositionEnded {
       // Update the selection only when composition ended,
       // to avoid flickers caused by false positives of text selections,

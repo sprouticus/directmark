@@ -24,6 +24,14 @@ final class FolderContentViewController: NSViewController {
   /// The title-bar strip behind the toolbar while no file is open. An editor draws its own.
   private let titlebarStrip = FolderSolidBackgroundView()
 
+  /// Across the bottom: save state, words and lines, line and column, theme.
+  let statusBar = FolderStatusBar()
+
+  /// Where the editor or the empty state goes: everything above the status bar.
+  private var editorFrame: CGRect {
+    CGRect(x: 0, y: FolderStatusBar.height, width: view.bounds.width, height: max(0, view.bounds.height - FolderStatusBar.height))
+  }
+
   var palette: FolderPalette = .current {
     didSet {
       applyPalette()
@@ -50,9 +58,13 @@ final class FolderContentViewController: NSViewController {
 
   override func loadView() {
     let container = NSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
-    placeholder.frame = container.bounds
+    placeholder.frame = container.bounds.divided(atDistance: FolderStatusBar.height, from: .minYEdge).remainder
     placeholder.autoresizingMask = [.width, .height]
     container.addSubview(placeholder)
+
+    statusBar.frame = CGRect(x: 0, y: 0, width: container.bounds.width, height: FolderStatusBar.height)
+    statusBar.autoresizingMask = [.width, .maxYMargin]
+    container.addSubview(statusBar)
 
     titlebarStrip.translatesAutoresizingMaskIntoConstraints = false
     container.addSubview(titlebarStrip)
@@ -74,6 +86,7 @@ final class FolderContentViewController: NSViewController {
 
     placeholder.rootView = FolderPlaceholderView(palette: palette)
     titlebarStrip.color = palette.chromeColor
+    statusBar.palette = palette
   }
 
   /// Puts `editor` on screen in place of the current one, or the empty state for nil.
@@ -85,6 +98,7 @@ final class FolderContentViewController: NSViewController {
     if let previous = self.editor {
       previous.view.removeFromSuperview()
       previous.removeFromParent()
+      previous.statusView.isHidden = !AppPreferences.Editor.showSelectionStatus // Its own again, outside folder windows
     }
 
     self.editor = editor
@@ -96,8 +110,9 @@ final class FolderContentViewController: NSViewController {
     }
 
     addChild(editor)
-    editor.view.frame = view.bounds
+    editor.view.frame = editorFrame
     editor.view.autoresizingMask = [.width, .height]
+    editor.statusView.isHidden = true // The status bar shows the line and column
 
     if isBlockingInput {
       view.addSubview(editor.view, positioned: .below, relativeTo: inputCover)

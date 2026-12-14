@@ -280,6 +280,13 @@ extension EditorDocument {
   override func updateChangeCount(_ change: NSDocument.ChangeType) {
     // The "Edited" label is hidden when changes are saved periodically
     super.updateChangeCount(shouldSaveWhenIdle ? .changeCleared : change)
+    FolderWindowController.documentEditedDidChange(self) // FOLDERS: Status bar
+  }
+
+  // FOLDERS: Saves clear the "Edited" state this way; the folder status bar follows it
+  override func updateChangeCount(withToken changeCountToken: Any, for saveOperation: NSDocument.SaveOperationType) {
+    super.updateChangeCount(withToken: changeCountToken, for: saveOperation)
+    FolderWindowController.documentEditedDidChange(self)
   }
 
   override func writableTypes(for saveOperation: NSDocument.SaveOperationType) -> [String] {

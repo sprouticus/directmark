@@ -77,7 +77,8 @@ extension EditorViewController {
   }
 
   func setShowSelectionStatus(enabled: Bool) {
-    statusView.isHidden = !enabled
+    statusView.isHidden = !enabled || view.window is FolderWindow // FOLDERS: Shown in the folder status bar instead
+    FolderWindowController.selectionStatusDidChange() // FOLDERS: Status bar
   }
 
   func setTypewriterMode(enabled: Bool) {

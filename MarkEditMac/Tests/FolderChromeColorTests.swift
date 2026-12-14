@@ -76,6 +76,14 @@ final class FolderChromeColorTests: XCTestCase {
 
       XCTAssertEqual(sidebar.statusView.rootView.palette, palette, "\(name): sidebar empty states")
       XCTAssertEqual(controller.contentController.placeholder.rootView.palette, palette, "\(name): No File Open")
+
+      // Status bar: the strip's color, with its words in the secondary color
+      let statusBar = controller.statusBar
+      XCTAssertEqual(statusBar.palette, palette, "\(name): status bar")
+      XCTAssertEqual(statusBar.themeText, "\(theme.displayName) · \(theme.isDark ? "Dark" : "Light")", name)
+      for color in statusBar.textColors {
+        assertReadable(color, on: palette.chromeColor, "\(name): status bar text")
+      }
     }
   }
 
