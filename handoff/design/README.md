@@ -20,7 +20,7 @@ The mockup starts in your system's light or dark mode.
 | Sidebar | Default width 248 pt. Filter field, folder name, then the tree: folders first, then files, A–Z. No counts anywhere: no file total in the header and no folder badges, because the sidebar is for navigation only. Rows 30 pt tall, 18 pt indent per level. |
 | Editor | MarkEdit's editor, unchanged. The mockup imitates its markdown highlighting. |
 | Preview | Drawn by the extension: beside the editor in Side-by-Side, alone in Overlay. Mixed shows formatting in place with markdown symbols hidden. The preview uses the extension's own colors, not the theme's. |
-| Status bar | Save state, word count, line count, line and column, theme and mode |
+| Status bar | Save state, word count, line count, line and column, theme and mode. The mockup draws it across the full window; the real app puts it under the editor only, because since macOS 11 sidebars run the full height of the window, as in Finder and Mail. "Edited" has an orange dot. With no file open, only the theme and mode show. |
 
 ## How colors come from the theme
 
