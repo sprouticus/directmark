@@ -12,11 +12,14 @@ nvm use       # switches this terminal to Node 22
 node -v       # should print v22.x
 ```
 
-nvm doesn't switch on its own when you `cd` into the repo, so run `nvm use` in each new terminal before building `CoreEditor`.
+nvm doesn't switch on its own when you `cd` into the repo, and that's on purpose. Other projects in `~/Development` pin their own Node versions (meep-meep uses 24.22.2, trellis uses 26.1.0), so leave `~/.zshrc` and both managers' defaults as they are, and don't add auto-switching.
+
+**Rule:** before any `yarn install` or `yarn build` in `CoreEditor/`, run `nvm use` from the repo root in the same terminal, and check that `node -v` prints v22. If it doesn't, don't build.
 
 Then build the editor core:
 
 ```sh
+nvm use && node -v   # must print v22.x
 cd CoreEditor && yarn install && yarn build && cd ..
 ```
 

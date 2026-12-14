@@ -33,8 +33,11 @@ export DEVELOPER_DIR=/Applications/Xcode-27.2.0.app/Contents/Developer   # adjus
 
 Edit `project.xcproj` as JSON when adding targets or files outside the folder references; never create a `project.pbxproj`.
 
+The editor core builds with Node 22, pinned in `.nvmrc` (matching upstream CI). This Mac has both nvm and fnm, and nvm's default Node (v24) wins on the PATH. Before any `yarn install` or `yarn build` in `CoreEditor/`, run `nvm use` from the repo root in that same shell and check that `node -v` prints v22. If it doesn't, stop and don't build. Don't change `~/.zshrc`, either manager's default, or add auto-switching: other projects in `~/Development` pin their own Node versions. See `SETUP.md`.
+
 ```sh
 # Editor core (only needed once, or if CoreEditor/ changes)
+nvm use && node -v   # must print v22.x
 cd CoreEditor && yarn install && yarn build && cd ..
 
 # Mac app
