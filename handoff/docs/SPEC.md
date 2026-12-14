@@ -29,7 +29,7 @@ The window has three parts: a sidebar, the MarkEdit editor and a status bar. The
 | --- | --- |
 | Open a folder | File › Open Folder… (⌥⇧⌘O) or drag a folder onto the Dock icon. Opens a new folder window. |
 | Sidebar tree | Every .md, .markdown and .mdown file, recursively. Folders first, then files, A–Z. Hides dot-folders and node\_modules. Folders expand and collapse. |
-| Switching files | A single click opens the file in the editor. The previous file is saved first. Arrow keys move the selection. ⌘\[ and ⌘\] go back and forward through recently opened files. |
+| Switching files | A single click opens the file in the editor and puts the cursor in it. The previous file is saved first. ↑ and ↓ open files as the selection moves, with keyboard focus staying in the sidebar; Return moves the cursor into the editor. ⌃⌘\[ and ⌃⌘\] go back and forward through recently opened files. |
 | Filter | A field at the top of the sidebar narrows the list by file name as you type. |
 | Quick Open | ⌘P opens a fuzzy finder over every file in the folder. |
 | Sidebar toggle | A toolbar button and ⌃⌘S hide or show the sidebar. |
@@ -86,15 +86,17 @@ Keep one `EditorDocument` per file, so saving, autosave, versions and revert kee
 
 ### Switching files
 
-The window controller moves between documents. `NSDocument` supports this through `addWindowController` and `removeWindowController`.
+Each open file keeps its own editor, and the folder window shows one of them at a time. The window controller moves between documents through `NSDocument`'s `addWindowController` and `removeWindowController`, but never moves an editor between two open documents. A document asks its editor for the current text when it saves, so a shared editor could hand one file's text to another file's save.
 
-1. Ask the current document to save if it has changes, and wait for it to finish.
-2. Remove the window controller from the current document, then close that document.
-3. Open the new file with `AppDocumentController.openDocument(withContentsOf:display: false)`, so it creates no window of its own.
-4. Add the folder window controller to the new document and set the editor's `representedObject` to it.
-5. Reload the editor and restore the file's last cursor position.
+1. Stop the outgoing editor from taking keystrokes. Keys typed during the switch are held and passed to the new file's editor once it shows.
+2. Ask the current document to save, and wait for it to finish. If the save fails, stay on that file and show the error.
+3. Open the new file with `openDocument(withContentsOf:display: false)`, so it creates no window of its own, and give it an editor of its own.
+4. Move the folder window controller to the new document and show its editor.
+5. Restore the file's last cursor position (MarkEdit's selection history does this).
 
-`makeWindowControllers()` needs a check so documents opened from a folder window don't build their own window. If the swap proves fragile, the fallback is native window tabs: each click opens or focuses a tab in the folder window's tab group.
+The 5 most recently used files keep their editors, so undo, cursor, scroll and find stay with each file. Opening a sixth saves and closes the least recently used one, and its editor is reused for the next file. Switches run one at a time; a click during a switch replaces the pending target.
+
+Documents opened this way never call `makeWindowControllers()`, so no check is needed there. If the swap proves fragile, the fallback is native window tabs: each click opens or focuses a tab in the folder window's tab group.
 
 ### Folder access
 
@@ -109,7 +111,7 @@ The window controller moves between documents. `NSDocument` supports this throug
 
 ### Menus and shortcuts
 
-- File › Open Folder… (⌥⇧⌘O), View › Toggle Sidebar (⌃⌘S), Go › Quick Open (⌘P).
+- File › Open Folder… (⌥⇧⌘O), View › Toggle Sidebar (⌃⌘S), Go › Back (⌃⌘\[), Go › Forward (⌃⌘\]), Go › Quick Open (⌘P).
 - Check each shortcut against MarkEdit's existing ones before using it.
 
 ## Build plan
@@ -121,7 +123,7 @@ Build in five milestones, each one usable on its own. Hand Claude Code one miles
 2. **Read-only sidebar.** Add Open Folder, the folder window and the sidebar tree. Clicking a file opens it in a normal MarkEdit window.
    - Done when: a folder of 200+ files lists in under a second, and clicks open the right files.
 3. **Edit in one window.** Swap documents inside the folder window, as in Switching files.
-   - Done when: 50 rapid switches with edits lose no text, and undo stays per file.
+   - Done when: 50 rapid switches with edits lose no text, and undo stays per file for the 5 most recently used files; a file reopened after that keeps its cursor but not its undo.
 4. **Find and manage files.** Add the filter field, ⌘P Quick Open, folder watching and the right-click menu.
    - Done when: files made in Finder appear within a second, and renames keep the file open.
 5. **Polish.** Add window restoration, a remembered sidebar width, Edit / Split / Preview using MarkEdit's preview extension, and dark mode checks.
@@ -136,12 +138,22 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Question | Decision |
 | --- | --- |
 | One folder or several per window? | One folder per window. Opening another folder opens another window. |
-| Back and forward history? | Yes. Each window keeps a history of opened files, with ⌘\[ to go back and ⌘\] to go forward. |
+| Back and forward history? | Yes. Each window keeps a history of opened files, with ⌃⌘\[ to go back and ⌃⌘\] to go forward (Go menu). ⌘\[ / ⌘\] are MarkEdit's Indent Less / More, ⌥⌘\[ / ⌥⌘\] are the editor's Fold / Unfold, and ⌃⌘← / ⌃⌘→ are MarkEdit's Go Back / Forward inside one file. |
 | Which file types show? | Markdown only: .md, .markdown and .mdown. |
 | Single or double click to open? | Single click opens the file, like Notes and Xcode. |
 | Open Folder shortcut? | ⌥⇧⌘O, because MarkEdit already uses ⇧⌘O for Quick Search. |
 | Folders with no markdown files? | Hidden from the sidebar. |
 | Arrow keys before milestone 3? | Arrows move the selection and Return opens the file, until milestone 3 opens files in place. |
+| How does the editor move between files? | One editor per file, not one shared editor. The 5 most recently used files keep theirs; older ones are saved, closed and their editor reused. A shared editor would lose undo on every switch and risk saving one file's text into another. |
+| Focus when switching? | A mouse click on a file puts the cursor in the editor. ↑ and ↓ keep focus in the sidebar and open files as you move. Return on a file moves the cursor into the editor; on a folder it opens or closes it. |
+| Typing during a switch? | The outgoing editor stops taking keystrokes once a switch starts. Keys typed meanwhile go to the new file. |
+| File already open in its own window? | Clicking it in the sidebar brings that window forward; the folder window stays on its current file. The same goes for a file open in another folder window. A file is edited in one place at a time. |
+| Opening a file held by a folder window from Finder or Quick Search? | The folder window switches to it and comes forward. |
+| Sidebar in milestone 3? | Stays SwiftUI. Revisit before milestone 4's rename and right-click menu. |
+| Toolbar in folder windows? | The folder window's own toolbar (sidebar button) until milestone 5, which merges in MarkEdit's toolbar buttons. |
+| Empty state before a file is picked? | "No File Open" with "Choose a file in the sidebar to start editing." |
+| Window title? | The file name as the title and its location in the folder as the subtitle, such as **launch-plan.md** over *Notes/projects*. The folder name when no file is open. |
+| Window tabs in folder windows? | Still disallowed. |
 | Folders when a window opens? | Collapsed, with no count badges for now (the mockup shows them). |
 | Dragging a folder onto the Dock icon? | Deferred to milestone 4. |
 
