@@ -146,7 +146,7 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Arrow keys before milestone 3? | Arrows move the selection and Return opens the file, until milestone 3 opens files in place. |
 | How does the editor move between files? | One editor per file, not one shared editor. The 5 most recently used files keep theirs; older ones are saved, closed and their editor reused. A shared editor would lose undo on every switch and risk saving one file's text into another. |
 | Focus when switching? | A mouse click on a file puts the cursor in the editor. ↑ and ↓ keep focus in the sidebar and open files as you move. Return on a file moves the cursor into the editor; on a folder it opens or closes it. |
-| Typing during a switch? | The outgoing editor stops taking keystrokes once a switch starts. Keys typed meanwhile go to the new file. |
+| Typing during a switch? | The outgoing editor stops taking keystrokes once a switch starts. Keys typed meanwhile go to the new file. If the switch fails, such as when the file being left won't save, they go into the file still showing. |
 | File already open in its own window? | Clicking it in the sidebar brings that window forward; the folder window stays on its current file. The same goes for a file open in another folder window. A file is edited in one place at a time. |
 | Opening a file held by a folder window from Finder or Quick Search? | The folder window switches to it and comes forward. |
 | Sidebar in milestone 3? | Stays SwiftUI. Revisit before milestone 4's rename and right-click menu. |

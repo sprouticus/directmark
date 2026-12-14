@@ -163,14 +163,28 @@ final class FolderSwitchingTests: XCTestCase {
       throw CocoaError(.fileWriteNoPermission)
     }
 
+    // A click on another file, typing straight away, then a click on a third file
+    let window = try XCTUnwrap(controller.window)
     controller.openFile(files[1], focusEditor: true)
+    for character in "qrs" {
+      window.sendEvent(try keyEvent(String(character), window: window))
+    }
+
     controller.openFile(files[2], focusEditor: true)
+    XCTAssertEqual(controller.contentHeldKeyCount, 3, "Keys typed during the switch are held")
     await controller.host.waitUntilIdle()
 
     XCTAssertEqual(controller.host.current?.url, FolderPaths.normalized(files[0]))
     XCTAssertEqual(controller.session.selection, controller.session.currentFile)
-    let editorText = try await text(of: try XCTUnwrap(controller.currentEditor))
+
+    // The switch didn't happen, so the held keys go into the file still showing
+    let editor = try XCTUnwrap(controller.currentEditor)
+    XCTAssertTrue(editor.webView.isFirstResponder, "The cursor is back in the file still showing")
+    let editorText = try await waitForText(containing: "qrs", in: editor)
     XCTAssertTrue(editorText.contains("unsaved"))
+    XCTAssertTrue(editorText.hasSuffix(" unsavedqrs"), "Held keys land in the file still showing, after its text")
+    XCTAssertNil(FolderPaths.openDocument(for: files[1]), "The file clicked was never opened")
+    XCTAssertNil(FolderPaths.openDocument(for: files[2]))
 
     if let window = controller.window, let sheet = window.attachedSheet {
       window.endSheet(sheet)
@@ -179,7 +193,8 @@ final class FolderSwitchingTests: XCTestCase {
     controller.host.saver = FolderEditorHost.save
     try await switchTo(files[1])
     XCTAssertEqual(controller.host.current?.url, FolderPaths.normalized(files[1]))
-    XCTAssertTrue(try String(contentsOf: files[0], encoding: .utf8).contains("unsaved"))
+    XCTAssertTrue(try String(contentsOf: files[0], encoding: .utf8).contains("unsavedqrs"))
+    XCTAssertFalse(try String(contentsOf: files[1], encoding: .utf8).contains("qrs"))
   }
 
   func testTypingRightAfterAClickLandsOnlyInTheNewFile() async throws {
@@ -233,55 +248,6 @@ final class FolderSwitchingTests: XCTestCase {
     XCTAssertTrue(document.windowControllers.first is EditorWindowController, "The file stays in its own window")
   }
 
-  func testBackAndForwardShortcutsAreFreeWithTheCursorInTheEditor() async throws {
-    let controller = try XCTUnwrap(controller)
-    let files = try allFiles()
-    try await switchTo(files[0], focusEditor: true)
-    let editor = try XCTUnwrap(controller.currentEditor)
-
-    // The editor leaves ⌃⌘[ and ⌃⌘] alone, so WebKit hands them on to the menu
-    let backTaken = try await editorTakesKey(.leftBracket, modifiers: "ctrlKey: true", in: editor)
-    let forwardTaken = try await editorTakesKey(.rightBracket, modifiers: "ctrlKey: true", in: editor)
-    XCTAssertFalse(backTaken, "The editor must not use ⌃⌘[")
-    XCTAssertFalse(forwardTaken, "The editor must not use ⌃⌘]")
-
-    // The check works: the editor does take ⌥⌘[ (Fold), which is why Back doesn't use it
-    let foldTaken = try await editorTakesKey(.leftBracket, modifiers: "altKey: true", in: editor)
-    XCTAssertTrue(foldTaken, "⌥⌘[ is the editor's Fold")
-  }
-
-  func testBackAndForwardMenuItemsAreTheOnlyOnesWithTheirShortcuts() throws {
-    let appDelegate = try XCTUnwrap(NSApp.appDelegate)
-    appDelegate.installGoMenu()
-    let mainMenu = try XCTUnwrap(NSApp.mainMenu)
-
-    let back = allItems(in: mainMenu).filter { $0.keyEquivalent == "[" && $0.keyEquivalentModifierMask == [.control, .command] }
-    let forward = allItems(in: mainMenu).filter { $0.keyEquivalent == "]" && $0.keyEquivalentModifierMask == [.control, .command] }
-    XCTAssertEqual(back.map(\.action), [#selector(FolderWindowController.goBackInFolder(_:))])
-    XCTAssertEqual(forward.map(\.action), [#selector(FolderWindowController.goForwardInFolder(_:))])
-  }
-
-  func testBackAndForwardFollowHistory() async throws {
-    let controller = try XCTUnwrap(controller)
-    let files = try allFiles()
-    try await switchTo(files[0])
-    try await switchTo(files[1])
-    try await switchTo(files[2])
-
-    controller.goBackInFolder(nil)
-    await controller.host.waitUntilIdle()
-    XCTAssertEqual(controller.host.current?.url, FolderPaths.normalized(files[1]))
-
-    controller.goBackInFolder(nil)
-    await controller.host.waitUntilIdle()
-    XCTAssertEqual(controller.host.current?.url, FolderPaths.normalized(files[0]))
-    XCTAssertEqual(controller.session.selection, controller.session.currentFile, "The sidebar follows Back")
-
-    controller.goForwardInFolder(nil)
-    await controller.host.waitUntilIdle()
-    XCTAssertEqual(controller.host.current?.url, FolderPaths.normalized(files[1]))
-  }
-
   func testWindowTitleShowsFileNameAndLocation() async throws {
     let controller = try XCTUnwrap(controller)
     let window = try XCTUnwrap(controller.window)
@@ -332,6 +298,59 @@ final class FolderSwitchingTests: XCTestCase {
   }
 }
 
+// MARK: - Back and Forward
+
+extension FolderSwitchingTests {
+  func testBackAndForwardShortcutsAreFreeWithTheCursorInTheEditor() async throws {
+    let controller = try XCTUnwrap(controller)
+    let files = try allFiles()
+    try await switchTo(files[0], focusEditor: true)
+    let editor = try XCTUnwrap(controller.currentEditor)
+
+    // The editor leaves ⌃⌘[ and ⌃⌘] alone, so WebKit hands them on to the menu
+    let backTaken = try await editorTakesKey(.leftBracket, modifiers: "ctrlKey: true", in: editor)
+    let forwardTaken = try await editorTakesKey(.rightBracket, modifiers: "ctrlKey: true", in: editor)
+    XCTAssertFalse(backTaken, "The editor must not use ⌃⌘[")
+    XCTAssertFalse(forwardTaken, "The editor must not use ⌃⌘]")
+
+    // The check works: the editor does take ⌥⌘[ (Fold), which is why Back doesn't use it
+    let foldTaken = try await editorTakesKey(.leftBracket, modifiers: "altKey: true", in: editor)
+    XCTAssertTrue(foldTaken, "⌥⌘[ is the editor's Fold")
+  }
+
+  func testBackAndForwardMenuItemsAreTheOnlyOnesWithTheirShortcuts() throws {
+    let appDelegate = try XCTUnwrap(NSApp.appDelegate)
+    appDelegate.installGoMenu()
+    let mainMenu = try XCTUnwrap(NSApp.mainMenu)
+
+    let back = allItems(in: mainMenu).filter { $0.keyEquivalent == "[" && $0.keyEquivalentModifierMask == [.control, .command] }
+    let forward = allItems(in: mainMenu).filter { $0.keyEquivalent == "]" && $0.keyEquivalentModifierMask == [.control, .command] }
+    XCTAssertEqual(back.map(\.action), [#selector(FolderWindowController.goBackInFolder(_:))])
+    XCTAssertEqual(forward.map(\.action), [#selector(FolderWindowController.goForwardInFolder(_:))])
+  }
+
+  func testBackAndForwardFollowHistory() async throws {
+    let controller = try XCTUnwrap(controller)
+    let files = try allFiles()
+    try await switchTo(files[0])
+    try await switchTo(files[1])
+    try await switchTo(files[2])
+
+    controller.goBackInFolder(nil)
+    await controller.host.waitUntilIdle()
+    XCTAssertEqual(controller.host.current?.url, FolderPaths.normalized(files[1]))
+
+    controller.goBackInFolder(nil)
+    await controller.host.waitUntilIdle()
+    XCTAssertEqual(controller.host.current?.url, FolderPaths.normalized(files[0]))
+    XCTAssertEqual(controller.session.selection, controller.session.currentFile, "The sidebar follows Back")
+
+    controller.goForwardInFolder(nil)
+    await controller.host.waitUntilIdle()
+    XCTAssertEqual(controller.host.current?.url, FolderPaths.normalized(files[1]))
+  }
+}
+
 // MARK: - Private
 
 private extension FolderSwitchingTests {
@@ -349,11 +368,21 @@ private extension FolderSwitchingTests {
     XCTAssertEqual(controller.host.current?.url, FolderPaths.normalized(url))
   }
 
+  /// Types at the end of the file and leaves the cursor after the new text, like real typing.
   func type(_ text: String, into editor: EditorViewController) async throws {
     let literal = try XCTUnwrap(String(data: try JSONEncoder().encode(text), encoding: .utf8))
-    _ = try await editor.webView.evaluateJavaScript(
-      "window.editor.dispatch({ changes: { from: window.editor.state.doc.length, insert: \(literal) }, userEvent: 'input.type' }); true"
-    )
+    _ = try await editor.webView.evaluateJavaScript("""
+      (() => {
+        const end = window.editor.state.doc.length;
+        const text = \(literal);
+        window.editor.dispatch({
+          changes: { from: end, insert: text },
+          selection: { anchor: end + text.length },
+          userEvent: 'input.type',
+        });
+        return true;
+      })()
+      """)
   }
 
   func text(of editor: EditorViewController) async throws -> String {
