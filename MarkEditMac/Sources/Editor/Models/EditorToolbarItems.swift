@@ -60,7 +60,7 @@ extension NSToolbarItem {
     case .tableOfContents: return "⌥ ⌘ O"
     case .toggleBold: return "⌘ B"
     case .toggleItalic: return "⌘ I"
-    case .toggleStrikethrough: return "⌃ ⌘ S"
+    case .toggleStrikethrough: return "⇧ ⌘ X" // FOLDERS: ⌃⌘S is Toggle Sidebar
     case .insertLink: return "⌘ K"
     case .insertImage: return "⌃ ⌘ K"
     case .statistics: return "⇧ ⌘ I"

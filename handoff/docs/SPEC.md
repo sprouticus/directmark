@@ -112,7 +112,7 @@ Documents opened this way never call `makeWindowControllers()`, so no check is n
 ### Menus and shortcuts
 
 - File › Open Folder… (⌥⇧⌘O), View › Toggle Sidebar (⌃⌘S), Go › Back (⌃⌘\[), Go › Forward (⌃⌘\]), Go › Quick Open (⌘P).
-- Check each shortcut against MarkEdit's existing ones before using it.
+- Check each shortcut against MarkEdit's existing ones before using it. To free ⌘P and ⌃⌘S, File › Print moves to ⌥⌘P and Format › Strikethrough to ⇧⌘X, app-wide.
 
 ## Build plan
 
@@ -154,6 +154,8 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Empty state before a file is picked? | "No File Open" with "Choose a file in the sidebar to start editing." |
 | Window title? | The file name as the title and its location in the folder as the subtitle, such as **launch-plan.md** over *Notes/projects*. The folder name when no file is open. |
 | Window tabs in folder windows? | Still disallowed. |
+| Quick Open shortcut? | ⌘P, in every window. Print moves to ⌥⌘P; Page Setup stays ⇧⌘P. Changed in code at launch (`FolderMenu.swift`), not in Main.storyboard. |
+| Toggle Sidebar shortcut? | ⌃⌘S, in every window. Format › Strikethrough moves to ⇧⌘X, and its toolbar tooltip says so (`// FOLDERS:` in `EditorToolbarItems.swift`). |
 | Folders when a window opens? | Collapsed, with no count badges for now (the mockup shows them). |
 | Dragging a folder onto the Dock icon? | Deferred to milestone 4. |
 

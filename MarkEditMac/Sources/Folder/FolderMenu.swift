@@ -30,6 +30,34 @@ extension AppDelegate {
     fileMenu.insertItem(item, at: openIndex.map { $0 + 1 } ?? 0)
 
     installGoMenu()
+    moveShortcutsForFolders()
+  }
+
+  /// Frees ⌘P for Quick Open and ⌃⌘S for Toggle Sidebar, in every window:
+  /// Print moves to ⌥⌘P (Page Setup stays ⇧⌘P) and Format › Strikethrough moves to ⇧⌘X.
+  ///
+  /// Done in code rather than in Main.storyboard to keep upstream merges simple.
+  func moveShortcutsForFolders() {
+    guard let mainMenu = NSApp.mainMenu else {
+      return
+    }
+
+    let items = Self.allItems(in: mainMenu)
+    for item in items where item.action == #selector(NSDocument.printDocument(_:)) {
+      item.keyEquivalent = "p"
+      item.keyEquivalentModifierMask = [.option, .command]
+    }
+
+    for item in items where item.action == #selector(EditorViewController.toggleStrikethrough(_:)) {
+      item.keyEquivalent = "x"
+      item.keyEquivalentModifierMask = [.shift, .command]
+    }
+  }
+
+  static func allItems(in menu: NSMenu) -> [NSMenuItem] {
+    menu.items.flatMap { item in
+      [item] + (item.submenu.map { allItems(in: $0) } ?? [])
+    }
   }
 
   /// Adds a Go menu before the Window menu, with Back (⌃⌘[) and Forward (⌃⌘]) for folder windows.
