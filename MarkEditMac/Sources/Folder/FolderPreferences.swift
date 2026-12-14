@@ -35,3 +35,10 @@ enum FolderPreferences {
     return min(max(width.rounded(), minimumSidebarWidth), maximumSidebarWidth)
   }
 }
+
+extension FolderPreferences {
+  /// Extension toolbar items folder windows have already placed once. A user who removes one keeps it removed.
+  /// Kept apart from single-file windows, which place them in their own toolbar.
+  @Storage(key: "folder.introduced-toolbar-item-ids", defaultValue: [])
+  static var introducedToolbarItemIDs: Set<String>
+}

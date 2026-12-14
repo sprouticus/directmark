@@ -62,7 +62,7 @@ extension FolderWindowController: NSWindowRestoration {
     controller.isSidebarCollapsed = saved.isSidebarCollapsed
     controller.savedViewMode = saved.viewMode
 
-    Task {
+    controller.restoreTask = Task {
       await controller.applyRestoredFiles(saved)
     }
 
@@ -140,20 +140,29 @@ extension FolderWindowController {
   }
 
   /// Scrolls the open file so the line starting at `position` is at the top.
-  func scroll(to position: Int) async {
+  /// With `movingCursor`, the cursor goes to the start of that line too, so focusing the editor later doesn't scroll back to an old cursor.
+  func scroll(to position: Int, movingCursor: Bool = false) async {
     guard let editor = host.current?.editor else {
       return
     }
 
+    // Line heights are estimates until CodeMirror measures them, so a jump can land a few lines off.
+    // Measure and correct until the line is at the top. This runs at once, even in a window that isn't drawing.
     let script = """
       (() => {
         const view = window.editor;
         if (!view) { return false; }
         const position = Math.min(\(position), view.state.doc.length);
-        view.requestMeasure();
-        const block = view.lineBlockAt(position);
-        const top = view.scrollDOM.getBoundingClientRect().top - view.documentTop;
-        view.scrollDOM.scrollTop += block.top - top;
+        if (\(movingCursor)) {
+          view.dispatch({ selection: { anchor: position } });
+        }
+        for (let pass = 0; pass < 4; pass++) {
+          if (typeof view.measure === 'function') { view.measure(); }
+          const top = view.scrollDOM.getBoundingClientRect().top - view.documentTop;
+          const offset = view.lineBlockAt(position).top - top;
+          if (Math.abs(offset) < 1) { break; }
+          view.scrollDOM.scrollTop += offset;
+        }
         return true;
       })()
       """
@@ -197,7 +206,7 @@ private extension FolderWindowController {
 
     if let position = saved.scrollPosition, let current = host.current, current.url == resolved.currentFile {
       await current.editor.waitUntilEditorReset()
-      await scroll(to: position)
+      await scroll(to: position, movingCursor: true)
       scrollAnchor = FolderScrollAnchor(url: current.url, position: position)
     }
 

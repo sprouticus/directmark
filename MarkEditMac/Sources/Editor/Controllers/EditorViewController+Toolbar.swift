@@ -116,6 +116,7 @@ extension EditorViewController {
 
   func updateExtensionToolbarItems() {
     guard let toolbar = viewIfLoaded?.window?.toolbar, toolbar.delegate === self else {
+      FolderWindowController.editorDidUpdateToolbarItems(self) // FOLDERS: Folder windows place extension buttons
       return
     }
 

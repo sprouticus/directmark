@@ -27,8 +27,6 @@ final class FolderWindowController: NSWindowController {
     static let minimumWindowSize = CGSize(width: 600, height: 400)
   }
 
-  private static let toolbarIdentifier = NSToolbar.Identifier("FolderWindowToolbar")
-
   private(set) var contentController = FolderContentViewController()
   private var watcher: FolderWatcher?
   let quickOpenPanel = FolderQuickOpen()
@@ -50,6 +48,10 @@ final class FolderWindowController: NSWindowController {
   var scrollTimer: Timer?
   /// The view mode to show files in, as the Markdown View Modes extension names it.
   var savedViewMode: String?
+  /// Reopening the window's file, folders, history and scroll position after a relaunch, while it runs.
+  var restoreTask: Task<Void, Never>?
+  /// The editor the toolbar's MarkEdit and extension buttons act on.
+  weak var toolbarEditor: EditorViewController?
 
   /// The chrome colors for the current theme.
   private(set) var palette = FolderPalette.current
@@ -159,11 +161,7 @@ final class FolderWindowController: NSWindowController {
     window.setContentSize(Layout.windowSize)
     window.center()
 
-    let toolbar = NSToolbar(identifier: Self.toolbarIdentifier)
-    toolbar.delegate = self
-    toolbar.displayMode = .iconOnly
-    toolbar.allowsUserCustomization = false
-    window.toolbar = toolbar
+    window.toolbar = FolderToolbar.make(delegate: self)
 
     configureRestoration()
     applyTheme(.current, force: true)
@@ -342,7 +340,15 @@ extension FolderWindowController {
 
   /// Repaints every folder window after the theme or the light/dark appearance changes.
   static func themeDidChange(_ theme: AppTheme) {
-    openControllers.forEach { $0.applyTheme(theme) }
+    openControllers.forEach {
+      $0.applyTheme(theme)
+      $0.updateAppearanceItem()
+    }
+  }
+
+  /// An editor registered or dropped extension buttons. Places them if it's the editor on screen in a folder window.
+  static func editorDidUpdateToolbarItems(_ editor: EditorViewController) {
+    openControllers.first { $0.currentEditor === editor }?.updateExtensionToolbarItems()
   }
 
   /// The editor on screen in `window`, if it's a folder window.
@@ -370,6 +376,10 @@ extension FolderWindowController: FolderEditorHostDelegate {
   func folderEditorHost(_ host: FolderEditorHost, didShow entry: FolderEditorHost.Entry?) {
     contentController.show(entry?.editor)
     session.showCurrentFile(entry?.url)
+    if entry?.editor !== toolbarEditor {
+      rebindEditorToolbarItems()
+    }
+
     updateTitle()
     noteRestorableStateChanged()
   }
@@ -431,6 +441,7 @@ extension FolderWindowController: NSWindowDelegate {
   }
 
   func windowWillClose(_ notification: Notification) {
+    window?.toolbar = nil // Leaves the toolbars other folder windows keep in step with
     watcher?.stop()
     watcher = nil
     stopScrollTracking()
@@ -489,27 +500,6 @@ extension FolderWindowController: NSMenuItemValidation {
     default:
       return true
     }
-  }
-}
-
-// MARK: - NSToolbarDelegate
-
-extension FolderWindowController: NSToolbarDelegate {
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    [.toggleSidebar, .sidebarTrackingSeparator]
-  }
-
-  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    toolbarDefaultItemIdentifiers(toolbar)
-  }
-
-  func toolbar(
-    _ toolbar: NSToolbar,
-    itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
-    willBeInsertedIntoToolbar flag: Bool
-  ) -> NSToolbarItem? {
-    // The system supplies the sidebar button and the separator that tracks the sidebar's width
-    nil
   }
 }
 

@@ -47,6 +47,11 @@ enum FolderStrings {
   static let quickOpenMenuTitle = "Quick Open…"
   static let quickOpenHelp = "Open a file from this folder by typing part of its name"
 
+  static let appearanceToolbarLabel = "Appearance"
+  static let switchToLightHelp = "Switch to Light Appearance"
+  static let switchToDarkHelp = "Switch to Dark Appearance"
+  static let themeToolbarLabel = "Theme"
+
   static let goMenuTitle = "Go"
   static let backMenuTitle = "Back"
   static let forwardMenuTitle = "Forward"

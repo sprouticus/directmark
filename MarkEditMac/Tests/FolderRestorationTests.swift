@@ -177,10 +177,9 @@ private extension FolderRestorationTests {
     let restored = try XCTUnwrap(FolderWindowController.openControllers.first { $0.window === window })
     controllers.append(restored)
 
-    // Restoring opens the file in the background
-    await FolderTestSupport.wait(timeout: .seconds(5)) { restored.host.current != nil || !restored.host.isSwitching }
+    // Restoring opens the file and scrolls in the background
+    await restored.restoreTask?.value
     await restored.host.waitUntilIdle()
-    try await Task.sleep(for: .milliseconds(300))
     return restored
   }
 
