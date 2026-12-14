@@ -454,6 +454,15 @@ extension FolderWindowController: FolderSidebarDelegate {
 // MARK: - NSWindowDelegate
 
 extension FolderWindowController: NSWindowDelegate {
+  /// The sidebar's name field edits with a text view in the theme's colors; other fields use the window's own.
+  func windowWillReturnFieldEditor(_ sender: NSWindow, to client: Any?) -> Any? {
+    guard let field = client as? NSTextField, field === sidebarController.renameField else {
+      return nil
+    }
+
+    return sidebarController.renameFieldEditor
+  }
+
   func windowShouldClose(_ sender: NSWindow) -> Bool {
     guard !host.isClosed, !host.openFiles.isEmpty || host.isSwitching else {
       return true

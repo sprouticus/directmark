@@ -56,6 +56,19 @@ final class FolderSidebarViewController: NSViewController {
 
   /// The row being renamed, while its name is being edited.
   private(set) var renamingURL: URL?
+
+  /// The text view that edits a row's name (New File, New Folder, Rename), in the theme's colors.
+  /// Its own, so the window's shared field editor, used by the filter field, keeps the system's colors.
+  let renameFieldEditor: NSTextView = {
+    let editor = NSTextView()
+    editor.isFieldEditor = true
+    return editor
+  }()
+
+  /// The name field of the row being renamed, if any.
+  var renameField: NSTextField? {
+    renamingURL.flatMap(row(for:)).flatMap { (outlineView.view(atColumn: 0, row: $0, makeIfNecessary: false) as? FolderSidebarCell)?.textField }
+  }
   private var renameCancelled = false
 
   /// The theme's colors for the sidebar.
@@ -204,7 +217,10 @@ final class FolderSidebarViewController: NSViewController {
     textField.isEditable = true
     textField.isSelectable = true
     textField.delegate = self
+    cell.isRenaming = true
+    applyPalette(toRenameEditor: renameFieldEditor)
     view.window?.makeFirstResponder(textField)
+    applyPalette(toRenameEditor: renameFieldEditor)
 
     let name = textField.stringValue as NSString
     let isFolder = itemsByPath[FolderPaths.comparablePath(url)]?.isFolder == true
@@ -263,6 +279,20 @@ private extension FolderSidebarViewController {
 }
 
 // MARK: - Session
+
+private extension FolderSidebarViewController {
+  /// Typed text, the cursor and selected text in the theme's colors, on the field's color.
+  func applyPalette(toRenameEditor editor: NSTextView) {
+    editor.textColor = palette.textColor
+    editor.backgroundColor = palette.fieldColor
+    editor.drawsBackground = true
+    editor.insertionPointColor = palette.textColor
+    editor.selectedTextAttributes = [
+      .backgroundColor: palette.selectionColor,
+      .foregroundColor: palette.selectionTextColor,
+    ]
+  }
+}
 
 private extension FolderSidebarViewController {
   /// Watches the session and shows its changes, grouped into one update per turn of the run loop.
@@ -359,6 +389,7 @@ private extension FolderSidebarViewController {
     outlineView.palette = palette
     filterContainer.apply(palette, placeholder: FolderStrings.filterPlaceholder)
     truncatedLabel.textColor = palette.secondaryTextColor
+    applyPalette(toRenameEditor: renameFieldEditor)
 
     let status = statusView.rootView.status
     statusView.rootView = FolderSidebarStatusView(status: status, palette: palette)
@@ -607,6 +638,8 @@ private extension FolderSidebarViewController {
       textField.stringValue = item.title
     }
 
+    cell?.isRenaming = false
+
     renamingURL = nil
     renameCancelled = false
 
@@ -696,6 +729,14 @@ private final class FolderSidebarCell: NSTableCellView, FolderSidebarPaletteCell
 
   private var isFolder = false
 
+  /// While the name is edited, the field draws as a text box in the theme's field colors, as Finder does,
+  /// rather than in the selected row's colors.
+  var isRenaming = false {
+    didSet {
+      updateColors()
+    }
+  }
+
   var palette: FolderPalette? {
     didSet {
       updateColors()
@@ -758,7 +799,9 @@ private final class FolderSidebarCell: NSTableCellView, FolderSidebarPaletteCell
 
     let isSelected = backgroundStyle == .emphasized
     let textColor = isSelected ? palette.selectionTextColor : palette.textColor
-    textField?.textColor = textColor
+    textField?.drawsBackground = isRenaming
+    textField?.backgroundColor = isRenaming ? palette.fieldColor : .clear
+    textField?.textColor = isRenaming ? palette.textColor : textColor
     imageView?.contentTintColor = isSelected ? textColor : (isFolder ? palette.folderIconColor : textColor)
   }
 }

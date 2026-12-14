@@ -87,6 +87,61 @@ final class FolderChromeColorTests: XCTestCase {
     }
   }
 
+  /// The name field of New File, New Folder and Rename: typed text, the cursor and selected text
+  /// are readable in every theme and mode, and the filter field keeps the window's own editor.
+  func testTheNameFieldIsReadableWhileTypingInEveryTheme() throws {
+    let controller = try XCTUnwrap(controller)
+    let root = try XCTUnwrap(root)
+    let sidebar = controller.sidebarController
+    controller.window?.makeKeyAndOrderFront(nil)
+
+    for theme in AppTheme.allCases {
+      let name = "\(theme.displayName) \(theme.isDark ? "Dark" : "Light")"
+      controller.applyTheme(theme)
+      let palette = FolderPalette(theme: theme)
+
+      // A selected row, as after New File, so the field sits on the accent fill
+      sidebar.syncWithSession()
+      let file = root.appending(path: "alpha.md")
+      let row = try XCTUnwrap(sidebar.row(for: file), name)
+      sidebar.outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+      XCTAssertTrue(sidebar.beginRenaming(file), name)
+
+      let field = try XCTUnwrap(sidebar.renameField, name)
+      let editor = try XCTUnwrap(field.currentEditor() as? NSTextView, name)
+      XCTAssertIdentical(editor, sidebar.renameFieldEditor, "\(name): the themed editor")
+
+      // The field draws as a box in the field color
+      XCTAssertTrue(field.drawsBackground, name)
+      assertSame(try XCTUnwrap(field.backgroundColor, name), palette.fieldColor, "\(name): field box")
+      assertReadable(field.textColor, on: palette.fieldColor, "\(name): field text")
+
+      // Typed text
+      editor.selectAll(nil)
+      editor.insertText("typed name", replacementRange: editor.selectedRange())
+      let typedColor = editor.textStorage?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+      let editorBackground = try XCTUnwrap(editor.drawsBackground ? editor.backgroundColor : field.backgroundColor, name)
+      assertReadable(typedColor ?? editor.textColor, on: editorBackground, "\(name): typed text")
+      assertReadable(editor.insertionPointColor, on: editorBackground, "\(name): cursor")
+
+      // Selected text, as when the name opens for editing
+      editor.selectAll(nil)
+      let selectedBackground = try XCTUnwrap(editor.selectedTextAttributes[.backgroundColor] as? NSColor, name)
+      assertReadable(editor.selectedTextAttributes[.foregroundColor] as? NSColor, on: selectedBackground, "\(name): selected text")
+      assertSame(selectedBackground, palette.selectionColor, "\(name): selection")
+
+      // Escape cancels; the row's name goes back to its own colors
+      _ = sidebar.control(field, textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:)))
+      controller.window?.makeFirstResponder(sidebar.outlineView)
+      XCTAssertNil(sidebar.renamingURL, name)
+      XCTAssertFalse(field.drawsBackground, "\(name): back to a plain label")
+    }
+
+    // The filter field still edits with the window's own editor
+    sidebar.focusFilter()
+    XCTAssertNotIdentical(sidebar.filterField.currentEditor(), sidebar.renameFieldEditor)
+  }
+
   func testSelectedRowUsesTheAccentAndItsText() async throws {
     let controller = try XCTUnwrap(controller)
     let root = try XCTUnwrap(root)
