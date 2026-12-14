@@ -55,6 +55,14 @@ final class FolderSidebarTests: XCTestCase {
     XCTAssertEqual(try visibleNames(), ["notes", "alpha.md", "beta.md"])
   }
 
+  func testTheHeaderShowsOnlyTheFolderName() throws {
+    let outline = try XCTUnwrap(controller).sidebarController.outlineView
+    outline.layoutSubtreeIfNeeded()
+    let cell = try XCTUnwrap(outline.view(atColumn: 0, row: 0, makeIfNecessary: true))
+    let texts = labels(in: cell).map(\.stringValue).filter { !$0.isEmpty }
+    XCTAssertEqual(texts, [try XCTUnwrap(root).lastPathComponent.uppercased()], "No file count beside the name")
+  }
+
   func testArrowingOntoAFileOpensItWithoutTakingFocus() async throws {
     let controller = try XCTUnwrap(controller)
     let sidebar = controller.sidebarController
@@ -147,6 +155,12 @@ final class FolderSidebarTests: XCTestCase {
 private extension FolderSidebarTests {
   func url(_ path: String) throws -> URL {
     try XCTUnwrap(root).appending(path: path)
+  }
+
+  func labels(in view: NSView) -> [NSTextField] {
+    view.subviews.flatMap { subview in
+      [subview as? NSTextField].compactMap { $0 } + labels(in: subview)
+    }
   }
 
   /// Names of the rows on screen, without the header.

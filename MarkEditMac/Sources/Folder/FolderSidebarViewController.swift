@@ -298,7 +298,6 @@ private extension FolderSidebarViewController {
     topItems = nodes.map(makeItem)
     header.children = topItems
     header.title = session.folderName.uppercased()
-    header.detail = FolderStrings.fileCount(result.fileCount)
 
     truncatedLabel.stringValue = FolderStrings.truncatedNotice(limit: FolderScanner.defaultFileLimit)
     truncatedLabel.isHidden = !result.isTruncated
@@ -470,7 +469,7 @@ extension FolderSidebarViewController: NSOutlineViewDelegate {
     if item.isHeader {
       let cell = outlineView.makeView(withIdentifier: FolderSidebarHeaderCell.identifier, owner: nil) as? FolderSidebarHeaderCell
         ?? FolderSidebarHeaderCell()
-      cell.configure(title: item.title, detail: item.detail)
+      cell.configure(title: item.title)
       cell.palette = palette
       return cell
     }
@@ -637,7 +636,6 @@ final class FolderSidebarItem: NSObject {
   let url: URL
   let kind: Kind
   var title: String
-  var detail = ""
   var children: [FolderSidebarItem]
   weak var parent: FolderSidebarItem?
 
@@ -771,15 +769,12 @@ private final class FolderSidebarHeaderCell: NSTableCellView, FolderSidebarPalet
   var palette: FolderPalette? {
     didSet {
       titleField.textColor = palette?.secondaryTextColor ?? .secondaryLabelColor
-      detailField.textColor = titleField.textColor
     }
   }
 
   /// Not the cell's `textField`: source lists restyle that label in group rows in a lighter gray,
   /// which would undercut the theme's contrast.
   private let titleField = NSTextField(labelWithString: "")
-
-  private let detailField = NSTextField(labelWithString: "")
 
   init() {
     super.init(frame: .zero)
@@ -791,22 +786,13 @@ private final class FolderSidebarHeaderCell: NSTableCellView, FolderSidebarPalet
     title.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
     title.textColor = .secondaryLabelColor
 
-    detailField.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-    detailField.textColor = .secondaryLabelColor
-    detailField.setContentHuggingPriority(.required, for: .horizontal)
-    detailField.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-    for subview in [title, detailField] {
-      subview.translatesAutoresizingMaskIntoConstraints = false
-      addSubview(subview)
-    }
+    title.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(title)
 
     NSLayoutConstraint.activate([
       title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+      title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
       title.centerYAnchor.constraint(equalTo: centerYAnchor),
-      detailField.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 8),
-      detailField.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-      detailField.firstBaselineAnchor.constraint(equalTo: title.firstBaselineAnchor),
     ])
   }
 
@@ -815,9 +801,8 @@ private final class FolderSidebarHeaderCell: NSTableCellView, FolderSidebarPalet
     fatalError("init(coder:) has not been implemented")
   }
 
-  func configure(title: String, detail: String) {
+  func configure(title: String) {
     titleField.stringValue = title
-    detailField.stringValue = detail
     setAccessibilityLabel(title)
   }
 }

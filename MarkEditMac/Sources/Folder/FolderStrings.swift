@@ -62,10 +62,6 @@ enum FolderStrings {
   static let backMenuTitle = "Back"
   static let forwardMenuTitle = "Forward"
 
-  static func fileCount(_ count: Int) -> String {
-    count == 1 ? "1 file" : "\(count.formatted()) files"
-  }
-
   static func wordCount(_ count: Int) -> String {
     count == 1 ? "1 word" : "\(count.formatted()) words"
   }

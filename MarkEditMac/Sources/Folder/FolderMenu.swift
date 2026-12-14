@@ -32,6 +32,33 @@ extension AppDelegate {
     installGoMenu()
     installViewMenuItems()
     moveShortcutsForFolders()
+
+    if let appMenu = NSApp.mainMenu?.items.first?.submenu {
+      Self.renameAppMenuItems(in: appMenu, to: Self.appName)
+    }
+  }
+
+  /// Renames About, Hide and Quit MarkEdit after the app's own name, in every language,
+  /// by swapping the word "MarkEdit" in each localized title.
+  ///
+  /// Done in code rather than in Main.storyboard to keep upstream merges simple.
+  /// Help › MarkEdit Help keeps its name, because it opens MarkEdit's help.
+  static func renameAppMenuItems(in appMenu: NSMenu, to appName: String) {
+    let actions = [
+      #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+      #selector(NSApplication.hide(_:)),
+      #selector(NSApplication.terminate(_:)),
+    ]
+
+    for item in appMenu.items where actions.contains(where: { $0 == item.action }) {
+      item.title = item.title.replacingOccurrences(of: "MarkEdit", with: appName)
+    }
+  }
+
+  /// The app's name as Finder and the Dock show it: DirectMark in this fork, from `Local.xcconfig`.
+  static var appName: String {
+    let info = Bundle.main.infoDictionary
+    return info?["CFBundleDisplayName"] as? String ?? info?["CFBundleName"] as? String ?? "MarkEdit"
   }
 
   /// Adds View › Show Sidebar (⌃⌘S) and View › Filter Files (⌥⌘J) at the top of the View menu.
