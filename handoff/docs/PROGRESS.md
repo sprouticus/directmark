@@ -22,6 +22,13 @@ Claude Code updates this file at the end of each session: tick finished items, n
 - **Sidebar rows use the system size.** Row height follows System Settings › Appearance › Sidebar icon size, rather than the mockup's fixed 30 pt.
 - **Test folders.** `~/Development/notes` (3 files) and `~/Development/directmark-testfolder` (600 files with spaces, emoji and accents in names, plus hidden items that shouldn't show). The test folder is generated and safe to delete.
 
+## Known traps
+
+Behavior that looks like a bug in a tryout but isn't one to fix.
+
+- **Changing "Quit always keeps windows" takes effect from the next launch.** The first quit after changing it still uses the old value, because macOS reads the preference when the app starts. Single-file windows behave the same (upstream MarkEdit and macOS). Recorded in SPEC.md's restoration decision.
+- **Stopping the app from Xcode isn't quitting.** macOS restores windows after Stop, or ⌘R while DirectMark is running, whatever the setting says. Quit with ⌘Q inside DirectMark when checking restoration.
+
 ## Deferred
 
 - **Follow a renamed or moved folder window.** Keep the window open on the folder's new location instead of showing "Can't Open Folder". Also in SPEC.md › Deferred.
