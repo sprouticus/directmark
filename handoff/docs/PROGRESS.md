@@ -7,7 +7,7 @@ Claude Code updates this file at the end of each session: tick finished items, n
 - [x] **1. Fork and build** — own bundle ID and name, update check off, app runs beside real MarkEdit
 - [x] **2. Read-only sidebar** — Open Folder, sidebar tree, files open in normal windows
 - [x] **3. Edit in one window** — document swap, save before switching, ⌃⌘[ / ⌃⌘] history
-- [ ] **4. Find and manage files** — filter, ⌘P Quick Open, folder watching, right-click menu
+- [x] **4. Find and manage files** — filter, ⌘P Quick Open, folder watching, right-click menu
 - [ ] **5. Polish** — restoration, sidebar width, theme-colored chrome, Edit / Split / Preview
 
 ## Open issues
@@ -21,7 +21,6 @@ Claude Code updates this file at the end of each session: tick finished items, n
 - **No MarkEdit toolbar buttons in folder windows.** Table of contents, statistics, formatting and extension buttons are missing until milestone 5 merges the toolbars. The folder window keeps its sidebar button.
 - **Arrowing onto a file that's open in its own window** brings that window forward, which takes focus out of the sidebar. That follows the "edited in one place" decision; revisit if it gets in the way.
 - **Sidebar rows use the system size.** Row height follows System Settings › Appearance › Sidebar icon size, rather than the mockup's fixed 30 pt.
-- **An older DirectMark was still running** during this session (launched from Xcode earlier). Quit it before trying milestone 4, so the new build opens.
 - **Test folders.** `~/Development/notes` (3 files) and `~/Development/directmark-testfolder` (600 files with spaces, emoji and accents in names, plus hidden items that shouldn't show). The test folder is generated and safe to delete.
 
 ## Deferred
@@ -45,3 +44,4 @@ Claude Code updates this file at the end of each session: tick finished items, n
 | 2026-12-14 | 4 | Shortcut decisions: Print moved to ⌥⌘P (Page Setup stays ⇧⌘P) and Format › Strikethrough to ⇧⌘X, app-wide, freeing ⌘P for Quick Open and ⌃⌘S for Toggle Sidebar. Done in code at launch in `FolderMenu.swift`; the Strikethrough tooltip in `EditorToolbarItems.swift` is the one `// FOLDERS:` core edit. Five new tests. Full MarkEditMacTests: 113 run, 0 failures, 1 skipped (Keychain). Milestone 4 plan not started. |
 | 2026-12-14 | 4 | Plan approved with recommendations on all seven open decisions; spec updated first (sidebar now `NSOutlineView`; decisions on new empty folders, trash prompts, ⌘P in normal windows, non-markdown renames, right-click-only rename, ⌥⌘J, and files changed by other apps). Built: filter field at the top of the sidebar (name match, ignores case and accents, opens folders holding matches and restores yours after); ⌘P Quick Open on MarkEdit's Quick Search panel with its own matcher, recent files first; folder watching with FSEvents grouped over 0.5 s (new files appear in about 0.7 s); right-click New File, New Folder, Rename, Reveal in Finder, Move to Trash, with the agreed prompts; renaming keeps open files open with their undo, including files inside a renamed folder; held files follow renames, moves and deletes by Finder, Terminal or other apps; View › Show Sidebar (⌃⌘S) and Filter Files (⌥⌘J); folders dropped on the Dock icon open in a folder window. `// FOLDERS:` edits: a folder type in `Info.plist` and one line in `AppDelegate.swift`. 45 new tests. Full MarkEditMacTests: 158 run, 0 failures, 1 skipped (Keychain) on 2 of 3 runs; the other run failed only the known-flaky `ContextMenuTests`. Waiting for the owner to try it. |
 | 2026-12-14 | 4 | Owner settled the milestone 4 follow-ups: trashing the open file, curly quotes and Keep as the extension prompt's default stay as built. A folder with nothing at all in it now goes to the Trash without asking; anything inside, hidden files included, still asks, and the count includes hidden items. "Can't Open Folder" stays for a renamed or deleted folder; following it is now under Deferred here and in the spec. |
+| 2026-12-14 | 4 | Owner tried the app (all 16 TRY steps passed) and signed off. Milestone 4 done. |
