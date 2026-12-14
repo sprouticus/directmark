@@ -34,6 +34,16 @@ enum FolderStrings {
   static let renameInvalidCharacters = "A name can’t contain “/” or “:”."
   static let renameHiddenName = "A name can’t start with “.”, because that hides the item."
 
+  static let newFileMenuTitle = "New File"
+  static let newFolderMenuTitle = "New Folder"
+  static let renameMenuTitle = "Rename"
+  static let revealMenuTitle = "Reveal in Finder"
+  static let trashMenuTitle = "Move to Trash"
+
+  static let okButton = "OK"
+  static let cancelButton = "Cancel"
+  static let trashButton = "Move to Trash"
+
   static let goMenuTitle = "Go"
   static let backMenuTitle = "Back"
   static let forwardMenuTitle = "Forward"
@@ -44,6 +54,41 @@ enum FolderStrings {
 
   static func movedSubtitle(to folderName: String) -> String {
     "Moved to \(folderName)"
+  }
+
+  static func trashFolderTitle(_ name: String) -> String {
+    "Move “\(name)” to the Trash?"
+  }
+
+  /// Nil for an empty folder, which needs no explanation.
+  static func trashFolderMessage(total: Int, hidden: Int) -> String? {
+    guard total > 0 else {
+      return nil
+    }
+
+    let items = total == 1 ? "1 item" : "\(total.formatted()) items"
+    guard hidden > 0 else {
+      return "It contains \(items)."
+    }
+
+    let notShown = hidden == 1 ? "1 that isn’t shown" : "\(hidden.formatted()) that aren’t shown"
+    return "It contains \(items), including \(notShown) in the sidebar."
+  }
+
+  static func changeExtensionTitle(_ newExtension: String) -> String {
+    "Change the extension to “.\(newExtension)”?"
+  }
+
+  static func changeExtensionMessage(_ name: String) -> String {
+    "“\(name)” won’t appear in the sidebar, because it only lists markdown files."
+  }
+
+  static func keepExtensionButton(_ oldExtension: String) -> String {
+    "Keep “.\(oldExtension)”"
+  }
+
+  static func useExtensionButton(_ newExtension: String) -> String {
+    "Use “.\(newExtension)”"
   }
 
   static func truncatedNotice(limit: Int) -> String {

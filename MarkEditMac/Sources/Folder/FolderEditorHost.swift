@@ -185,6 +185,42 @@ final class FolderEditorHost {
     await drain()
   }
 
+  /**
+   Follows a rename or move made in this window: each held file at or inside `oldURL` learns its new location
+   at once, keeping its editor and undo, rather than waiting for the system to tell it.
+   */
+  func noteMove(from oldURL: URL, to newURL: URL) async {
+    for entry in entries.values {
+      if let moved = FolderPaths.replacingPrefix(of: entry.url, from: oldURL, to: newURL) {
+        entry.document.fileURL = moved
+      }
+    }
+
+    await reconcile()
+  }
+
+  /**
+   Saves and closes every held file at or inside `url`, such as before it goes to the Trash.
+   The file on screen closes too, leaving the empty state. Returns false, closing nothing, if a file couldn't be saved.
+   */
+  func closeFiles(within url: URL) async -> Bool {
+    guard !isClosed else {
+      return true
+    }
+
+    // Take a turn between switches, so none starts while files are closing
+    while isSwitching {
+      await waitUntilIdle()
+    }
+
+    isSwitching = true
+    let closed = await saveAndCloseFiles(within: url)
+
+    // Then any switch asked for meanwhile
+    await drain()
+    return closed
+  }
+
   /// True when the file is in the window's folder and still on disk.
   func isInFolder(_ url: URL) -> Bool {
     guard let rootURL else {
@@ -402,6 +438,34 @@ private extension FolderEditorHost {
     await editor.waitUntilLoaded()
     await editor.waitUntilEditorReset()
     return entry
+  }
+
+  func saveAndCloseFiles(within url: URL) async -> Bool {
+    let targets = entries.values.filter { FolderPaths.isWithin($0.url, folder: url) }
+    for entry in targets {
+      do {
+        try await saver(entry.document)
+      } catch {
+        delegate?.folderEditorHost(self, didNotSwitchTo: entry.url, error: error)
+        return false
+      }
+    }
+
+    for entry in targets {
+      if entry === current {
+        if let windowController {
+          entry.document.removeWindowController(windowController)
+        }
+
+        current = nil
+        delegate?.folderEditorHost(self, didShow: nil)
+      }
+
+      history.remove(entry.url)
+      close(entry, keepingEditor: true)
+    }
+
+    return true
   }
 
   /// Re-files each held file under its current location, then closes those that left the folder while off screen.

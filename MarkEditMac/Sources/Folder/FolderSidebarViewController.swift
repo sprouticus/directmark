@@ -120,6 +120,13 @@ final class FolderSidebarViewController: NSViewController {
     observeSession()
   }
 
+  /// Empties the filter field, showing every file again.
+  func clearFilter() {
+    filterField.stringValue = ""
+    session.filterText = ""
+    syncWithSession()
+  }
+
   /// Puts the keyboard focus in the filter field.
   func focusFilter() {
     view.window?.makeFirstResponder(filterField)

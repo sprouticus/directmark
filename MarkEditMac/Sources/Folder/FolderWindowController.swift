@@ -34,6 +34,12 @@ final class FolderWindowController: NSWindowController {
 
   private let contentController = FolderContentViewController()
   private var watcher: FolderWatcher?
+
+  /// A file just made from the right-click menu, which opens once its name is set.
+  var pendingNewFile: URL?
+
+  /// Answers alerts in place of the user, for tests. Nil shows them.
+  var alertResponder: ((NSAlert) -> NSApplication.ModalResponse)?
   private(set) lazy var sidebarController = FolderSidebarViewController(session: session)
   private var needsUpdateFocus = false
 
@@ -265,10 +271,12 @@ extension FolderWindowController: FolderSidebarDelegate {
   }
 
   func sidebar(_ sidebar: FolderSidebarViewController, menuItemsFor url: URL?) -> [NSMenuItem] {
-    []
+    sidebarMenuItems(for: url)
   }
 
-  func sidebar(_ sidebar: FolderSidebarViewController, didRename url: URL, to name: String?) {}
+  func sidebar(_ sidebar: FolderSidebarViewController, didRename url: URL, to name: String?) {
+    sidebarDidRename(url, to: name)
+  }
 }
 
 // MARK: - NSWindowDelegate
