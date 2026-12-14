@@ -64,20 +64,25 @@ final class FolderRestorationTests: XCTestCase {
     XCTAssertEqual(restored.sidebarWidth, 300, accuracy: 1)
   }
 
-  func testTheScrollPositionComesBack() async throws {
+  func testTheScrollPositionAndCursorComeBack() async throws {
     let root = try XCTUnwrap(root)
     let controller = try await openWindow(root)
     try await open(root.appending(path: "long.md"), in: controller)
+    let editor = try XCTUnwrap(controller.currentEditor)
 
-    let lineStart = "Line 1\n".count + (2...199).reduce(0) { $0 + "Line \($1)\n".count }
-    await controller.scroll(to: lineStart)
+    // A selection on line 50, then scrolled to line 200: the cursor is well off screen
+    let line50 = lineStart(50)
+    try await select(anchor: line50, head: line50 + 4, in: editor)
+    await controller.scroll(to: lineStart(200))
     await controller.captureScrollPosition()
-    let saved = try XCTUnwrap(controller.scrollAnchor?.position)
-    XCTAssertGreaterThan(saved, 1_000, "The file should be scrolled well down")
+    let saved = try XCTUnwrap(controller.scrollAnchor)
+    XCTAssertEqual(saved.position, lineStart(200))
+    XCTAssertEqual(saved.selection, FolderSelection(anchor: line50, head: line50 + 4))
 
     let restored = try await quitAndRestore(controller)
     await restored.captureScrollPosition()
-    XCTAssertEqual(restored.scrollAnchor?.position, saved)
+    XCTAssertEqual(restored.scrollAnchor?.position, lineStart(200), "The scroll position comes back as saved")
+    XCTAssertEqual(restored.scrollAnchor?.selection, FolderSelection(anchor: line50, head: line50 + 4), "So does the selection, off screen")
   }
 
   func testAWindowWhoseFolderIsGoneIsNotReopened() async throws {
@@ -141,6 +146,15 @@ private extension FolderRestorationTests {
     controller.openFile(url, focusEditor: false)
     await controller.host.waitUntilIdle()
     XCTAssertEqual(controller.host.current?.url, FolderPaths.normalized(url))
+  }
+
+  /// Where line `number` starts in long.md, whose lines read "Line 1", "Line 2" and so on.
+  func lineStart(_ number: Int) -> Int {
+    (1..<number).reduce(0) { $0 + "Line \($1)\n".count }
+  }
+
+  func select(anchor: Int, head: Int, in editor: EditorViewController) async throws {
+    _ = try await editor.webView.evaluateJavaScript("window.editor.dispatch({ selection: { anchor: \(anchor), head: \(head) } }); true")
   }
 
   func encodeState(of controller: FolderWindowController) throws -> NSKeyedArchiver {

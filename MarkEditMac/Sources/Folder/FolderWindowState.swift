@@ -32,6 +32,9 @@ struct FolderWindowState: Codable, Equatable {
   var forwardList: [String] = []
   /// Where the first visible line of the open file starts, as a character offset.
   var scrollPosition: Int?
+  /// The cursor, or the selection, in the open file as character offsets. Kept apart from the scroll position,
+  /// so a cursor that was off screen comes back off screen.
+  var selection: FolderSelection?
 
   var sidebarWidth: Double = FolderPreferences.defaultSidebarWidth
   var isSidebarCollapsed = false
@@ -140,4 +143,10 @@ extension FolderWindowState {
 
     return !FolderPaths.isWithin(url, folder: URL(filePath: String(cString: home), directoryHint: .isDirectory))
   }
+}
+
+/// A cursor or selection: where it started and where it ends, as character offsets. Equal for a plain cursor.
+struct FolderSelection: Codable, Equatable {
+  var anchor: Int
+  var head: Int
 }

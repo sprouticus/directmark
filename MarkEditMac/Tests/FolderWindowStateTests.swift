@@ -60,6 +60,7 @@ final class FolderWindowStateTests: XCTestCase {
     state.backList = ["x.md"]
     state.forwardList = ["y.md"]
     state.scrollPosition = 1_234
+    state.selection = FolderSelection(anchor: 40, head: 52)
     state.sidebarWidth = 310
     state.isSidebarCollapsed = true
     state.viewMode = "Side-by-Side"

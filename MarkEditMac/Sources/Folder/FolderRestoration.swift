@@ -83,6 +83,7 @@ extension FolderWindowController: NSWindowRestoration {
       backList: host.history.backList.compactMap(relative),
       forwardList: host.history.forwardList.compactMap(relative),
       scrollPosition: scrollAnchor?.url == currentURL ? scrollAnchor?.position : nil,
+      selection: scrollAnchor?.url == currentURL ? scrollAnchor?.selection : nil,
       sidebarWidth: sidebarWidth,
       isSidebarCollapsed: isSidebarCollapsed,
       viewMode: savedViewMode
@@ -111,8 +112,8 @@ extension FolderWindowController: NSWindowRestoration {
 // MARK: - Scroll Position
 
 extension FolderWindowController {
-  /// Reads where the open file is scrolled to, so it can come back there. Asks the editor's page directly,
-  /// with no change to the editor: the character offset where the first visible line starts.
+  /// Reads where the open file is scrolled to and where its cursor is, so both can come back.
+  /// Asks the editor's page directly, with no change to the editor.
   func captureScrollPosition() async {
     guard let entry = host.current, entry.editor.hasFinishedLoading else {
       return
@@ -124,15 +125,20 @@ extension FolderWindowController {
         if (!view) { return null; }
         const top = view.scrollDOM.getBoundingClientRect().top - view.documentTop;
         // 1 point below the top edge, so a line that starts exactly at the edge counts as the first one
-        return view.lineBlockAtHeight(Math.max(0, top) + 1).from;
+        const selection = view.state.selection.main;
+        return [view.lineBlockAtHeight(Math.max(0, top) + 1).from, selection.anchor, selection.head];
       })()
       """
 
-    guard let position = try? await entry.editor.webView.evaluateJavaScript(script) as? Int else {
+    guard let values = try? await entry.editor.webView.evaluateJavaScript(script) as? [Int], values.count == 3 else {
       return
     }
 
-    let anchor = FolderScrollAnchor(url: entry.url, position: position)
+    let anchor = FolderScrollAnchor(
+      url: entry.url,
+      position: values[0],
+      selection: FolderSelection(anchor: values[1], head: values[2])
+    )
     if anchor != scrollAnchor {
       scrollAnchor = anchor
       noteRestorableStateChanged()
@@ -140,8 +146,8 @@ extension FolderWindowController {
   }
 
   /// Scrolls the open file so the line starting at `position` is at the top.
-  /// With `movingCursor`, the cursor goes to the start of that line too, so focusing the editor later doesn't scroll back to an old cursor.
-  func scroll(to position: Int, movingCursor: Bool = false) async {
+  /// With `selection`, the cursor goes back there first, without scrolling to it: a cursor that was off screen stays off screen.
+  func scroll(to position: Int, selection: FolderSelection? = nil) async {
     guard let editor = host.current?.editor else {
       return
     }
@@ -153,8 +159,10 @@ extension FolderWindowController {
         const view = window.editor;
         if (!view) { return false; }
         const position = Math.min(\(position), view.state.doc.length);
-        if (\(movingCursor)) {
-          view.dispatch({ selection: { anchor: position } });
+        const selection = \(selection.map { "[\($0.anchor), \($0.head)]" } ?? "null");
+        if (selection) {
+          const length = view.state.doc.length;
+          view.dispatch({ selection: { anchor: Math.min(selection[0], length), head: Math.min(selection[1], length) } });
         }
         for (let pass = 0; pass < 4; pass++) {
           if (typeof view.measure === 'function') { view.measure(); }
@@ -206,16 +214,17 @@ private extension FolderWindowController {
 
     if let position = saved.scrollPosition, let current = host.current, current.url == resolved.currentFile {
       await current.editor.waitUntilEditorReset()
-      await scroll(to: position, movingCursor: true)
-      scrollAnchor = FolderScrollAnchor(url: current.url, position: position)
+      await scroll(to: position, selection: saved.selection)
+      scrollAnchor = FolderScrollAnchor(url: current.url, position: position, selection: saved.selection)
     }
 
     noteRestorableStateChanged()
   }
 }
 
-/// Where a file was scrolled to.
+/// Where a file was scrolled to, and where its cursor was.
 struct FolderScrollAnchor: Equatable {
   let url: URL
   let position: Int
+  var selection: FolderSelection?
 }
