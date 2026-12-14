@@ -8,7 +8,7 @@ Paste one prompt per milestone. Each asks for a plan first, so you can check it 
 
 ## Milestone 2 — Read-only sidebar
 
-> Milestone 2. Read the spec sections "User experience", "Folder window" and "Scanning the folder", and look at handoff/design/mockup.html. Propose a file-by-file plan for: File › Open Folder… (⇧⌘O), a FolderWindowController with a sidebar tree of the folder's markdown files (.md, .markdown, .mdown; folders first; hide dot-folders and node_modules), and single-click opening each file in a normal MarkEdit window for now. Include unit tests for the scanner. Wait for my OK before writing code.
+> Milestone 2. Read the spec sections "User experience", "Folder window" and "Scanning the folder", and look at handoff/design/mockup.html. Propose a file-by-file plan for: File › Open Folder… (⌥⇧⌘O), a FolderWindowController with a sidebar tree of the folder's markdown files (.md, .markdown, .mdown; folders first; hide dot-folders and node_modules), and single-click opening each file in a normal MarkEdit window for now. Include unit tests for the scanner. Wait for my OK before writing code.
 
 ## Milestone 3 — Edit in one window
 

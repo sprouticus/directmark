@@ -27,7 +27,7 @@ The window has three parts: a sidebar, the MarkEdit editor and a status bar. The
 
 | Area | Behavior |
 | --- | --- |
-| Open a folder | File › Open Folder… (⇧⌘O) or drag a folder onto the Dock icon. Opens a new folder window. |
+| Open a folder | File › Open Folder… (⌥⇧⌘O) or drag a folder onto the Dock icon. Opens a new folder window. |
 | Sidebar tree | Every .md, .markdown and .mdown file, recursively. Folders first, then files, A–Z. Hides dot-folders and node\_modules. Folders expand and collapse. |
 | Switching files | A single click opens the file in the editor. The previous file is saved first. Arrow keys move the selection. ⌘\[ and ⌘\] go back and forward through recently opened files. |
 | Filter | A field at the top of the sidebar narrows the list by file name as you type. |
@@ -109,7 +109,7 @@ The window controller moves between documents. `NSDocument` supports this throug
 
 ### Menus and shortcuts
 
-- File › Open Folder… (⇧⌘O), View › Toggle Sidebar (⌃⌘S), Go › Quick Open (⌘P).
+- File › Open Folder… (⌥⇧⌘O), View › Toggle Sidebar (⌃⌘S), Go › Quick Open (⌘P).
 - Check each shortcut against MarkEdit's existing ones before using it.
 
 ## Build plan
@@ -139,6 +139,11 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Back and forward history? | Yes. Each window keeps a history of opened files, with ⌘\[ to go back and ⌘\] to go forward. |
 | Which file types show? | Markdown only: .md, .markdown and .mdown. |
 | Single or double click to open? | Single click opens the file, like Notes and Xcode. |
+| Open Folder shortcut? | ⌥⇧⌘O, because MarkEdit already uses ⇧⌘O for Quick Search. |
+| Folders with no markdown files? | Hidden from the sidebar. |
+| Arrow keys before milestone 3? | Arrows move the selection and Return opens the file, until milestone 3 opens files in place. |
+| Folders when a window opens? | Collapsed, with no count badges for now (the mockup shows them). |
+| Dragging a folder onto the Dock icon? | Deferred to milestone 4. |
 
 **Risks**
 

@@ -69,7 +69,7 @@ Add unit tests for logic that doesn't need UI: folder scanning, filtering, the f
 ## Milestones
 
 1. **Fork and build.** Own bundle ID and app name (from `Local.xcconfig`), app runs beside real MarkEdit. Turn off the automatic update check, which would install upstream MarkEdit over the fork.
-2. **Read-only sidebar.** File › Open Folder… (⇧⌘O), folder window with a sidebar tree; clicking a file opens it in a normal MarkEdit window.
+2. **Read-only sidebar.** File › Open Folder… (⌥⇧⌘O), folder window with a sidebar tree; clicking a file opens it in a normal MarkEdit window.
 3. **Edit in one window.** Swap documents inside the folder window (spec: Switching files). Save before switching. ⌘[ and ⌘] back and forward.
 4. **Find and manage files.** Filter field, ⌘P Quick Open, folder watching, right-click menu (New File, New Folder, Rename, Reveal in Finder, Move to Trash).
 5. **Polish.** Window restoration, remembered sidebar width, sidebar and toolbar colors from the active theme, Edit / Split / Preview.
