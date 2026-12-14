@@ -1,0 +1,212 @@
+//
+//  FolderRestoration.swift
+//  MarkEditMac
+//
+//  Created by Lesley Yarbrough on 12/14/26.
+//
+
+import AppKit
+import MarkEditKit
+
+/**
+ Brings folder windows back after quitting and reopening, through macOS window restoration.
+
+ Restoration follows MarkEdit's Window Restoration setting, like every other window. A window whose
+ folder is gone at launch isn't reopened; other windows are unaffected.
+ */
+extension FolderWindowController: NSWindowRestoration {
+  static let windowIdentifier = NSUserInterfaceItemIdentifier("FolderWindow")
+  private static let stateKey = "folderWindowState"
+
+  static func restoreWindow(
+    withIdentifier identifier: NSUserInterfaceItemIdentifier,
+    state: NSCoder,
+    completionHandler: @escaping (NSWindow?, (any Error)?) -> Void
+  ) {
+    MainActor.assumeIsolated {
+      guard let data = state.decodeObject(of: NSData.self, forKey: stateKey) as Data?,
+            let saved = FolderWindowState.decode(data),
+            let controller = restore(saved) else {
+        completionHandler(nil, CocoaError(.fileNoSuchFile))
+        return
+      }
+
+      completionHandler(controller.window, nil)
+    }
+  }
+
+  /// Opens a window for `saved` and brings back its files, or returns nil if its folder is gone.
+  @discardableResult
+  static func restore(_ saved: FolderWindowState) -> FolderWindowController? {
+    guard let (folderURL, isSecurityScoped) = saved.resolveFolder() else {
+      Logger.log(.info, "Not restoring the folder window for \(saved.folderPath): the folder is gone")
+      return nil
+    }
+
+    if isSecurityScoped, !folderURL.startAccessingSecurityScopedResource() {
+      Logger.log(.error, "No access to \(folderURL.path(percentEncoded: false)) when restoring its folder window")
+    }
+
+    if let existing = (openControllers.first { $0.session.rootURL == folderURL }) {
+      if isSecurityScoped {
+        folderURL.stopAccessingSecurityScopedResource()
+      }
+
+      return existing
+    }
+
+    let controller = make(folder: folderURL)
+    controller.securityScopedURL = isSecurityScoped ? folderURL : nil
+    controller.folderBookmark = FolderWindowState.makeBookmark(for: folderURL) ?? saved.folderBookmark
+    controller.sidebarWidth = saved.sidebarWidth
+    controller.isSidebarCollapsed = saved.isSidebarCollapsed
+    controller.savedViewMode = saved.viewMode
+
+    Task {
+      await controller.applyRestoredFiles(saved)
+    }
+
+    return controller
+  }
+
+  /// The window as it is now, for saving.
+  var restorableState: FolderWindowState {
+    let root = session.rootURL
+    let relative: (URL) -> String? = { FolderWindowState.relativePath(of: $0, in: root) }
+    let currentURL = host.current?.url
+
+    return FolderWindowState(
+      folderBookmark: folderBookmark,
+      folderPath: root.path(percentEncoded: false),
+      expandedFolders: session.expandedFolders.compactMap(relative).sorted(),
+      currentFile: currentURL.flatMap(relative),
+      backList: host.history.backList.compactMap(relative),
+      forwardList: host.history.forwardList.compactMap(relative),
+      scrollPosition: scrollAnchor?.url == currentURL ? scrollAnchor?.position : nil,
+      sidebarWidth: sidebarWidth,
+      isSidebarCollapsed: isSidebarCollapsed,
+      viewMode: savedViewMode
+    )
+  }
+
+  /// Marks the window's saved state out of date, so macOS saves it again.
+  func noteRestorableStateChanged() {
+    window?.invalidateRestorableState()
+  }
+
+  func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
+    if let data = restorableState.encoded() {
+      state.encode(data as NSData, forKey: Self.stateKey)
+    }
+  }
+
+  /// Makes the window restore as a folder window, not as the window of the document it shows.
+  func configureRestoration() {
+    window?.identifier = Self.windowIdentifier
+    window?.isRestorable = true
+    window?.restorationClass = Self.self
+  }
+}
+
+// MARK: - Scroll Position
+
+extension FolderWindowController {
+  /// Reads where the open file is scrolled to, so it can come back there. Asks the editor's page directly,
+  /// with no change to the editor: the character offset where the first visible line starts.
+  func captureScrollPosition() async {
+    guard let entry = host.current, entry.editor.hasFinishedLoading else {
+      return
+    }
+
+    let script = """
+      (() => {
+        const view = window.editor;
+        if (!view) { return null; }
+        const top = view.scrollDOM.getBoundingClientRect().top - view.documentTop;
+        // 1 point below the top edge, so a line that starts exactly at the edge counts as the first one
+        return view.lineBlockAtHeight(Math.max(0, top) + 1).from;
+      })()
+      """
+
+    guard let position = try? await entry.editor.webView.evaluateJavaScript(script) as? Int else {
+      return
+    }
+
+    let anchor = FolderScrollAnchor(url: entry.url, position: position)
+    if anchor != scrollAnchor {
+      scrollAnchor = anchor
+      noteRestorableStateChanged()
+    }
+  }
+
+  /// Scrolls the open file so the line starting at `position` is at the top.
+  func scroll(to position: Int) async {
+    guard let editor = host.current?.editor else {
+      return
+    }
+
+    let script = """
+      (() => {
+        const view = window.editor;
+        if (!view) { return false; }
+        const position = Math.min(\(position), view.state.doc.length);
+        view.requestMeasure();
+        const block = view.lineBlockAt(position);
+        const top = view.scrollDOM.getBoundingClientRect().top - view.documentTop;
+        view.scrollDOM.scrollTop += block.top - top;
+        return true;
+      })()
+      """
+
+    _ = try? await editor.webView.evaluateJavaScript(script)
+  }
+
+  /// Checks the scroll position every 2 seconds while the window is the active one.
+  func startScrollTracking() {
+    scrollTimer?.invalidate()
+    scrollTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+      Task { @MainActor in
+        await self?.captureScrollPosition()
+      }
+    }
+  }
+
+  func stopScrollTracking() {
+    scrollTimer?.invalidate()
+    scrollTimer = nil
+  }
+}
+
+// MARK: - Private
+
+private extension FolderWindowController {
+  func applyRestoredFiles(_ saved: FolderWindowState) async {
+    await session.reload()
+    let resolved = saved.resolved(in: session.rootURL)
+
+    for folder in resolved.expandedFolders where session.node(for: folder)?.isFolder == true {
+      session.setExpanded(folder, true)
+    }
+
+    if let file = resolved.currentFile {
+      openFile(file, focusEditor: window?.isKeyWindow == true)
+      await host.waitUntilIdle()
+    }
+
+    host.restoreHistory(resolved.history)
+
+    if let position = saved.scrollPosition, let current = host.current, current.url == resolved.currentFile {
+      await current.editor.waitUntilEditorReset()
+      await scroll(to: position)
+      scrollAnchor = FolderScrollAnchor(url: current.url, position: position)
+    }
+
+    noteRestorableStateChanged()
+  }
+}
+
+/// Where a file was scrolled to.
+struct FolderScrollAnchor: Equatable {
+  let url: URL
+  let position: Int
+}

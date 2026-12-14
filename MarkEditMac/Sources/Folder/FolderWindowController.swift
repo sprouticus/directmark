@@ -41,6 +41,16 @@ final class FolderWindowController: NSWindowController {
   private(set) lazy var sidebarController = FolderSidebarViewController(session: session)
   private var needsUpdateFocus = false
 
+  /// A bookmark to the folder, saved with the window so it can be found again after relaunching.
+  var folderBookmark: Data?
+  /// The folder, while this window holds security-scoped access to it (folders outside the home folder).
+  var securityScopedURL: URL?
+  /// Where the open file was last seen scrolled to.
+  var scrollAnchor: FolderScrollAnchor?
+  var scrollTimer: Timer?
+  /// The view mode to show files in, as the Markdown View Modes extension names it.
+  var savedViewMode: String?
+
   /// The chrome colors for the current theme.
   private(set) var palette = FolderPalette.current
   private let splitView: FolderSplitView = {
@@ -63,7 +73,21 @@ final class FolderWindowController: NSWindowController {
       return
     }
 
+    rememberAccess(to: url)
     open(folder: url)
+  }
+
+  /// A folder outside the home folder goes into MarkEdit's saved folder access, so it stays reachable after relaunching.
+  static func rememberAccess(to url: URL) {
+    guard FolderWindowState.isOutsideHomeFolder(url) else {
+      return
+    }
+
+    do {
+      try BookmarkStore.shared.add([url])
+    } catch {
+      Logger.log(.error, "Couldn't save access to \(url.lastPathComponent): \(error.localizedDescription)")
+    }
   }
 
   /// Brings the folder's window forward if it's already open, otherwise opens a new one.
@@ -75,15 +99,23 @@ final class FolderWindowController: NSWindowController {
       return existing
     }
 
-    let controller = FolderWindowController(session: FolderSession(rootURL: folderURL))
-    openControllers.append(controller)
+    let controller = make(folder: folderURL)
+    controller.folderBookmark = FolderWindowState.makeBookmark(for: folderURL)
     controller.showWindow(nil)
-    controller.startWatching()
 
     Task {
       await controller.session.reload()
     }
 
+    return controller
+  }
+
+  /// A window for the folder, kept open and watching the folder, but not yet shown.
+  static func make(folder url: URL) -> FolderWindowController {
+    let controller = FolderWindowController(session: FolderSession(rootURL: url))
+    openControllers.append(controller)
+    controller.startWatching()
+    controller.observeRestorableState()
     return controller
   }
 
@@ -96,6 +128,7 @@ final class FolderWindowController: NSWindowController {
       return false
     }
 
+    rememberAccess(to: url)
     open(folder: url)
     return true
   }
@@ -112,7 +145,6 @@ final class FolderWindowController: NSWindowController {
 
     window.minSize = Layout.minimumWindowSize
     window.tabbingMode = .disallowed // Keep file windows from joining as tabs
-    window.isRestorable = false // Window restoration is milestone 5
     window.isReleasedWhenClosed = false
     window.toolbarStyle = .unified
 
@@ -133,6 +165,7 @@ final class FolderWindowController: NSWindowController {
     toolbar.allowsUserCustomization = false
     window.toolbar = toolbar
 
+    configureRestoration()
     applyTheme(.current, force: true)
     updateTitle()
   }
@@ -157,6 +190,13 @@ final class FolderWindowController: NSWindowController {
   @available(*, unavailable)
   required init?(coder: NSCoder) {
     fatalError("init(coder:) has not been implemented")
+  }
+
+  override var document: AnyObject? {
+    didSet {
+      // Moving to a file's document makes AppKit treat the window as that document's; it stays a folder window
+      configureRestoration()
+    }
   }
 
   /// The editor on screen, if a file is open.
@@ -319,6 +359,10 @@ extension FolderWindowController {
 
 extension FolderWindowController: FolderEditorHostDelegate {
   func folderEditorHost(_ host: FolderEditorHost, willSwitchTakingFocus takeFocus: Bool) {
+    Task {
+      await captureScrollPosition()
+    }
+
     // Keys typed into the editor during a switch must not land in the file being left
     contentController.beginBlockingInput(takeFocus: takeFocus || contentController.editorHasFocus)
   }
@@ -327,6 +371,7 @@ extension FolderWindowController: FolderEditorHostDelegate {
     contentController.show(entry?.editor)
     session.showCurrentFile(entry?.url)
     updateTitle()
+    noteRestorableStateChanged()
   }
 
   func folderEditorHost(_ host: FolderEditorHost, didFinishSwitchingFocusingEditor focusEditor: Bool) {
@@ -388,10 +433,14 @@ extension FolderWindowController: NSWindowDelegate {
   func windowWillClose(_ notification: Notification) {
     watcher?.stop()
     watcher = nil
+    stopScrollTracking()
+    securityScopedURL?.stopAccessingSecurityScopedResource()
+    securityScopedURL = nil
     Self.openControllers.removeAll { $0 === self }
   }
 
   func windowDidBecomeKey(_ notification: Notification) {
+    startScrollTracking()
     let editor = currentEditor
     if needsUpdateFocus {
       editor?.refreshEditFocus()
@@ -409,6 +458,11 @@ extension FolderWindowController: NSWindowDelegate {
   }
 
   func windowDidResignKey(_ notification: Notification) {
+    stopScrollTracking()
+    Task {
+      await captureScrollPosition()
+    }
+
     needsUpdateFocus = currentEditor?.webView.isFirstResponder == true
     currentEditor?.cancelCompletion()
     currentEditor?.bridge.core.handleFocusLost()
@@ -501,6 +555,18 @@ private extension FolderWindowController {
     contentViewController as? NSSplitViewController
   }
 
+  /// Saves the window's state again whenever the sidebar's open folders change.
+  func observeRestorableState() {
+    withObservationTracking {
+      _ = session.expandedFolders
+    } onChange: { [weak self] in
+      Task { @MainActor in
+        self?.noteRestorableStateChanged()
+        self?.observeRestorableState()
+      }
+    }
+  }
+
   func startWatching() {
     watcher = FolderWatcher(url: session.rootURL) { [weak self] in
       guard let self else {
@@ -530,6 +596,7 @@ private extension FolderWindowController {
     splitController.splitView.autosaveName = nil // Each window keeps its own width; see FolderPreferences
     splitController.onResize = { [weak self] byUser in
       self?.sidebarDidResize(byUser: byUser)
+      self?.noteRestorableStateChanged()
     }
     splitController.addSplitViewItem(sidebarItem)
     splitController.addSplitViewItem(contentItem)

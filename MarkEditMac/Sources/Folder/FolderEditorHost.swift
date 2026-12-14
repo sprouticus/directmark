@@ -148,6 +148,16 @@ final class FolderEditorHost {
     }
   }
 
+  /// Puts back a saved history, such as after relaunching. Its current file must be the one on screen.
+  func restoreHistory(_ restored: FolderHistory) {
+    guard restored.current == current?.url else {
+      history = FolderHistory(backList: restored.backList, current: current?.url, forwardList: restored.forwardList)
+      return
+    }
+
+    history = restored
+  }
+
   /// Opens the previous file in the history, if any.
   func goBack() {
     if let url = history.backTarget(exists: FolderPaths.fileExists) {

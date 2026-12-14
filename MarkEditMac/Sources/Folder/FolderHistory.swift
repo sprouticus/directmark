@@ -35,6 +35,15 @@ struct FolderHistory: Equatable {
     self.limit = limit
   }
 
+  /// A history as it was saved, such as when a window is restored after relaunching.
+  init(backList: [URL], current: URL?, forwardList: [URL], limit: Int = 100) {
+    self.limit = limit
+    self.backList = Self.removingRepeats(backList.filter { $0 != current })
+    self.forwardList = Self.removingRepeats(forwardList.filter { $0 != current })
+    self.current = current
+    trim()
+  }
+
   var canGoBack: Bool {
     !backList.isEmpty
   }
