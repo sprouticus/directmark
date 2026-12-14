@@ -183,6 +183,8 @@ final class FolderWindowController: NSWindowController {
     let palette = FolderPalette(theme: theme)
     window?.appearance = theme.resolvedAppearance
     window?.backgroundColor = palette.chromeColor
+    // Quick Open follows while it's open, as MarkEdit's Quick Search does; editors only reach it when a file is open
+    quickOpenPanel.window?.appearance = theme.resolvedAppearance
     contentController.statusBar.update(themeName: theme.displayName, isDark: theme.isDark)
 
     guard force || palette != self.palette else {

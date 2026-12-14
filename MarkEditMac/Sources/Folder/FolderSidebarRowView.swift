@@ -144,4 +144,27 @@ private final class FolderSearchFieldCell: NSSearchFieldCell {
     let inset = Self.buttonWidth + 4
     return NSRect(x: rect.minX + inset, y: rect.minY, width: max(0, rect.width - inset * 2), height: rect.height)
   }
+
+  // Without a bezel, the cell hands the field editor the whole field, so typing would run under the magnifying glass
+  override func edit(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, event: NSEvent?) {
+    super.edit(withFrame: searchTextRect(forBounds: rect), in: controlView, editor: textObj, delegate: delegate, event: event)
+  }
+
+  override func select(
+    withFrame rect: NSRect,
+    in controlView: NSView,
+    editor textObj: NSText,
+    delegate: Any?,
+    start selStart: Int,
+    length selLength: Int
+  ) {
+    super.select(
+      withFrame: searchTextRect(forBounds: rect),
+      in: controlView,
+      editor: textObj,
+      delegate: delegate,
+      start: selStart,
+      length: selLength
+    )
+  }
 }

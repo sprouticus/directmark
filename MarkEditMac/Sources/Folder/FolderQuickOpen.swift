@@ -71,7 +71,8 @@ final class FolderQuickOpen {
     )
 
     self.window = window
-    window.appearance = AppTheme.current.resolvedAppearance
+    // The folder window's theme, which is MarkEdit's current theme, as Quick Search uses
+    window.appearance = parent.appearance ?? AppTheme.current.resolvedAppearance
     search("")
     window.makeKeyAndOrderFront(nil)
     window.focusInput()

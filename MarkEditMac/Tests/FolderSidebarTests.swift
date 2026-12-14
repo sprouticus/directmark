@@ -55,6 +55,20 @@ final class FolderSidebarTests: XCTestCase {
     XCTAssertEqual(try visibleNames(), ["notes", "alpha.md", "beta.md"])
   }
 
+  func testTypingInTheFilterStaysClearOfItsIcons() throws {
+    let sidebar = try XCTUnwrap(controller).sidebarController
+    let field = sidebar.filterField
+    let cell = try XCTUnwrap(field.cell as? NSSearchFieldCell)
+    sidebar.focusFilter()
+    field.currentEditor()?.insertText("alp")
+
+    // The field editor holds the typed text and the placeholder while the field has focus
+    let editor = try XCTUnwrap(field.currentEditor())
+    let editorFrame = field.convert(editor.frame, from: editor.superview)
+    XCTAssertFalse(editorFrame.intersects(cell.searchButtonRect(forBounds: field.bounds)), "Clear of the magnifying glass")
+    XCTAssertFalse(editorFrame.intersects(cell.cancelButtonRect(forBounds: field.bounds)), "Clear of the clear button")
+  }
+
   func testTheHeaderShowsOnlyTheFolderName() throws {
     let outline = try XCTUnwrap(controller).sidebarController.outlineView
     outline.layoutSubtreeIfNeeded()
