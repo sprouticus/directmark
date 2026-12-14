@@ -82,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     AppDesign.migrateMainMenuIcons(delegate: self)
+    installFolderMenuItems() // FOLDERS: File › Open Folder…
     appearanceObservation = NSApp.observe(\.effectiveAppearance) { _, _ in
       Task { @MainActor in
         AppTheme.current.updateAppearance()
