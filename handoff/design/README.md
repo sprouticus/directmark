@@ -7,7 +7,7 @@ Open `mockup.html` in any browser. It's a clickable version of the folder window
 - Click files in the sidebar; open and close folders.
 - Type in the filter field (⌘P focuses it) to narrow the list by name.
 - ⌘[ and ⌘], or the arrow buttons, go back and forward through opened files.
-- Switch Edit, Split and Preview in the toolbar.
+- Switch view modes with the four-part button in the toolbar: Markdown Source, Side-by-Side, Overlay and Mixed.
 - The sun/moon button switches light and dark mode. The Theme menu lists MarkEdit's themes for the current mode. Light and dark keep separate theme choices, as MarkEdit does.
 
 The mockup starts in your system's light or dark mode.
@@ -16,11 +16,11 @@ The mockup starts in your system's light or dark mode.
 
 | Part | Notes |
 | --- | --- |
-| Toolbar | Traffic lights, sidebar toggle, back and forward, file name with its folder path, appearance toggle, theme menu, view mode, new file |
-| Sidebar | Default width 248 pt. Filter field, folder name and file count, then the tree: folders first, then files, A–Z. Rows 30 pt tall, 18 pt indent per level. |
+| Toolbar | Traffic lights, sidebar toggle, back and forward, file name with its folder path, appearance toggle, theme menu, the Markdown View Modes extension's own view-mode button (its four modes, icons and order; absent when the extension isn't installed), new file. The real app also has MarkEdit's own buttons (Table of Contents, Headings, Bold, Italic, List). |
+| Sidebar | Default width 248 pt. Filter field, folder name, then the tree: folders first, then files, A–Z. No counts anywhere: no file total in the header and no folder badges, because the sidebar is for navigation only. Rows 30 pt tall, 18 pt indent per level. |
 | Editor | MarkEdit's editor, unchanged. The mockup imitates its markdown highlighting. |
-| Preview | Shown beside the editor in Split, or alone in Preview. |
-| Status bar | Save state, word count, line count, theme and mode |
+| Preview | Drawn by the extension: beside the editor in Side-by-Side, alone in Overlay. Mixed shows formatting in place with markdown symbols hidden. The preview uses the extension's own colors, not the theme's. |
+| Status bar | Save state, word count, line count, line and column, theme and mode |
 
 ## How colors come from the theme
 

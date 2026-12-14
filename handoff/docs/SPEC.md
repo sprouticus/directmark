@@ -178,7 +178,7 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Contrast rule exceptions? (M5) | One: the window subtitle (about 3.9:1 in light themes), because macOS draws it and replacing it would lose the standard title, proxy icon and ⌘-click path menu. All other text is 4.5:1 or better in every theme, checked by a unit test. |
 | Status bar? (M5) | Across the bottom of the editor pane, in the title-bar strip color: save state ("Saved" / "Edited"), word and line count, and MarkEdit's line-and-column label moved into it; theme and mode on the right. Words are counted as MarkEdit's Statistics counts them. |
 | Folder window toolbar? (M5) | Sidebar button, title, Back / Forward, the view mode button (when the extension is installed), MarkEdit's default buttons, light/dark button, Theme menu and New File. The light/dark button changes MarkEdit's app-wide appearance setting; the Theme menu changes the theme for the current appearance; New File does what the sidebar's right-click New File does. MarkEdit's buttons are rebuilt for each file's editor on every switch, so they never act on a file that isn't on screen. Customizable, saved apart from single-file windows. |
-| Edit / Split / Preview? (M5) | The "Markdown View Modes" extension's own segmented button, as-is: its four modes, icons and order, with no custom switch. The mode is remembered per window and applied to each file as it opens. Without the extension the button isn't there. Nothing bundled, no CoreEditor change. |
+| Edit / Split / Preview? (M5) | Replaces the mockup's Edit / Split / Preview switch with the "Markdown View Modes" extension's own segmented button, as-is: its four modes, icons and order, with no custom switch. The mode is remembered per window and applied to each file as it opens. Without the extension the button isn't there. Nothing bundled, no CoreEditor change. |
 | Preview colors? (M5) | The extension's own colors, not the theme's, for now (see Deferred). |
 | Counts in the sidebar? (M5) | None: no folder badges, and the header shows only the folder name. A change from the mockup, because the sidebar is for navigation only. |
 | "About / Hide / Quit MarkEdit" menu items? (M5) | Renamed to DirectMark in code at launch, in every language, without editing Main.storyboard. "MarkEdit Help" stays, because it opens MarkEdit's help. |
@@ -197,6 +197,7 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 
 Agreed ideas, not scheduled in any milestone yet.
 
+- **Bundle the Markdown View Modes extension with DirectMark** (MIT, keep its notice). For now it's installed once per Mac from the Extensions window.
 - **Preview colors follow the theme.** The extension's preview uses its own GitHub-style light and dark colors; match the MarkEdit theme instead.
 - **Follow a renamed or moved folder window.** When the window's own folder is renamed or moved, keep the window open on its new location, instead of showing "Can't Open Folder".
 

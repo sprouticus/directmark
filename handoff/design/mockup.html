@@ -82,7 +82,7 @@ function parse(src) {
 }
 
 const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-const S = { sel: 'projects/markedit-fork.md', closed: { ideas: true }, q: '', mode: 'split', sidebar: true, appearance: prefersDark ? 'dark' : 'light', light: 'github', dark: 'github', history: ['projects/markedit-fork.md'], pos: 0 };
+const S = { sel: 'projects/markedit-fork.md', closed: { ideas: true }, q: '', mode: 'side', sidebar: true, appearance: prefersDark ? 'dark' : 'light', light: 'github', dark: 'github', history: ['projects/markedit-fork.md'], pos: 0 };
 
 function open(f) {
   if (S.sel === f) return;
@@ -97,6 +97,10 @@ const SVG = {
   moon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M13.5 9.8A5.8 5.8 0 0 1 6.2 2.5a5.8 5.8 0 1 0 7.3 7.3z"/></svg>',
   sun: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9L13 13M3 13l1.1-1.1M11.9 4.1L13 3"/></svg>',
   newfile: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M9 1.5H4a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 4 14.5h8a1.5 1.5 0 0 0 1.5-1.5V6"/><path d="M12.5 1v4M10.5 3h4"/></svg>',
+  mSource: '<svg aria-hidden="true" width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="1" y="1" width="14" height="12" rx="2"/><path d="M4 9.5v-5l2 2.5 2-2.5v5M11 4.5v5M9.5 8l1.5 1.5L12.5 8"/></svg>',
+  mSide: '<svg aria-hidden="true" width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1" y="1" width="14" height="12" rx="2"/><line x1="8" y1="1" x2="8" y2="13"/></svg>',
+  mOverlay: '<svg aria-hidden="true" width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 7s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="7" r="2"/></svg>',
+  mMixed: '<svg aria-hidden="true" width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 3h12M2 7h8M2 11h10"/></svg>',
   search: '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="6" r="4.5"/><line x1="9.5" y1="9.5" x2="13" y2="13"/></svg>',
   chev: (open) => '<svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="flex:none;transform:rotate(' + (open ? 90 : 0) + 'deg)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 2l3 3-3 3"/></svg>',
   folder: (c) => '<svg aria-hidden="true" width="16" height="14" viewBox="0 0 16 14" fill="' + c + '"><path d="M1 3a1.5 1.5 0 0 1 1.5-1.5h3.6l1.6 1.6h5.8A1.5 1.5 0 0 1 15 4.6v6.9a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 11.5z"/></svg>',
@@ -126,7 +130,7 @@ function render() {
     if (n.file) { rows += rowHTML(n.file, 0); return; }
     const opened = !S.closed[n.folder];
     rows += '<button class="row" data-folder="' + n.folder + '" aria-expanded="' + opened + '" style="padding-left:8px;background:transparent;color:' + fg + '"><span style="color:' + muted + '">' + SVG.chev(opened) + '</span>' + SVG.folder(acc) +
-      '<span>' + n.folder + '</span><span style="margin-left:auto;font-size:11px;color:' + muted + '">' + n.children.length + '</span></button>';
+      '<span>' + n.folder + '</span></button>';
     if (opened) n.children.forEach((f) => { rows += rowHTML(f, 1); });
   });
 
@@ -137,6 +141,8 @@ function render() {
     if (l.kind === 'h2') ts = 'color:' + acc + ';font-weight:700;font-size:15px';
     if (l.kind === 'li' || l.kind === 'task') ms = 'color:' + kw;
     if (l.kind === 'code') ts = 'color:' + str;
+    if (S.mode === 'mixed' && l.kind === 'fence') return '';
+    if (S.mode === 'mixed' && l.kind !== 'code') ms = 'display:none';
     const rowBg = (l.kind === 'code' || l.kind === 'fence') ? 'background:' + codeBg : '';
     return '<div style="display:flex;min-height:24px;' + rowBg + '"><span aria-hidden="true" style="width:36px;flex:none;text-align:right;padding-right:16px;font-size:12px;color:' + cm + '">' + l.n + '</span><span style="flex:1;min-width:0;white-space:pre-wrap"><span style="' + ms + '">' + esc(l.marker) + '</span><span style="' + ts + '">' + esc(l.text) + '</span></span></div>';
   }).join('');
@@ -150,7 +156,8 @@ function render() {
     return '<p style="font-size:15px;line-height:1.6;margin:0 0 8px">' + t + '</p>';
   }).join('');
 
-  const seg = (m, label) => '<button data-mode="' + m + '" aria-pressed="' + (S.mode === m) + '" style="' + (S.mode === m ? 'background:' + (dark ? mix(bg, fg, 0.28) : bg) + ';color:' + fg + ';font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.2)' : 'background:transparent;color:' + fg) + '">' + label + '</button>';
+  // The Markdown View Modes extension's own toolbar button: its four modes, icons and order
+  const seg = (m, label, icon) => '<button data-mode="' + m + '" aria-pressed="' + (S.mode === m) + '" aria-label="' + label + '" title="' + label + '" style="display:flex;align-items:center;padding:0 9px;' + (S.mode === m ? 'background:' + (dark ? mix(bg, fg, 0.28) : bg) + ';color:' + fg + ';box-shadow:0 1px 2px rgba(0,0,0,.2)' : 'background:transparent;color:' + fg) + '">' + icon + '</button>';
   const words = src.join(' ').replace(/[#\-\[\]`]/g, ' ').split(/\s+/).filter(Boolean).length;
   const parts = S.sel.split('/'); const name = parts.pop();
   const app = document.getElementById('app');
@@ -165,20 +172,20 @@ function render() {
       '<button class="icon" id="tApp" aria-label="' + (dark ? 'Switch to light appearance' : 'Switch to dark appearance') + '">' + (dark ? SVG.moon : SVG.sun) + '</button>' +
       '<label style="display:flex;align-items:center;gap:6px"><span style="font-size:11px;color:' + muted + '">Theme</span><select id="theme" style="font-size:12px;height:28px;padding:0 8px;border-radius:6px;border:1px solid ' + border + ';background:' + field + ';color:' + fg + '">' +
         list.map((t) => '<option value="' + t.id + '"' + (t.id === theme.id ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select></label>' +
-      '<div class="seg" role="group" aria-label="View mode" style="display:flex;background:' + mix(bg, fg, dark ? 0.14 : 0.09) + ';border-radius:7px;padding:2px;gap:2px">' + seg('edit', 'Edit') + seg('split', 'Split') + seg('preview', 'Preview') + '</div>' +
+      '<div class="seg" role="group" aria-label="View mode" style="display:flex;background:' + mix(bg, fg, dark ? 0.14 : 0.09) + ';border-radius:7px;padding:2px;gap:2px">' + seg('edit', 'Markdown Source', SVG.mSource) + seg('side', 'Side-by-Side', SVG.mSide) + seg('overlay', 'Overlay', SVG.mOverlay) + seg('mixed', 'Mixed', SVG.mMixed) + '</div>' +
       '<button class="icon" aria-label="New file in folder">' + SVG.newfile + '</button>' +
     '</header>' +
     '<div style="display:flex;flex-wrap:wrap;flex:1;min-height:0">' +
       (S.sidebar ? '<nav aria-label="Folder" style="flex:1 1 248px;max-width:100%;box-sizing:border-box;background:' + side + ';border-right:1px solid ' + border + ';padding:12px 8px;display:flex;flex-direction:column;gap:8px">' +
         '<label style="display:flex;align-items:center;gap:6px;background:' + field + ';border:1px solid ' + border + ';border-radius:7px;padding:0 8px;height:30px;color:' + muted + '">' + SVG.search + '<span class="sr">Filter files</span><input id="filter" value="' + esc(S.q) + '" placeholder="Filter files  ⌘P" style="border:0;outline:none;background:transparent;font-size:13px;flex:1;min-width:0;color:' + fg + '"></label>' +
-        '<div style="display:flex;justify-content:space-between;padding:6px 8px 2px;font-size:11px;color:' + muted + '"><span style="font-weight:600;letter-spacing:.04em">NOTES</span><span>' + Object.keys(FILES).length + ' files</span></div>' +
+        '<div style="padding:6px 8px 2px;font-size:11px;color:' + muted + '"><span style="font-weight:600;letter-spacing:.04em">NOTES</span></div>' +
         '<div style="display:flex;flex-direction:column;gap:1px">' + rows + '</div></nav>' : '') +
       '<main style="flex:999 1 560px;min-width:0;display:flex;flex-wrap:wrap">' +
-        (S.mode !== 'preview' ? '<section aria-label="Editor" class="mono" style="flex:1 1 380px;min-width:0;padding:28px 24px 40px 8px;font-size:14px;line-height:24px;box-sizing:border-box">' + lines + '</section>' : '') +
-        (S.mode !== 'edit' ? '<article aria-label="Preview" style="flex:1 1 380px;min-width:0;padding:32px 40px 40px;box-sizing:border-box;' + (S.mode === 'split' ? 'border-left:1px solid ' + border + ';background:' + mix(bg, fg, 0.02) : 'max-width:760px') + '">' + blocks + '</article>' : '') +
+        (S.mode !== 'overlay' ? '<section aria-label="Editor" class="mono" style="flex:1 1 380px;min-width:0;padding:28px 24px 40px 8px;font-size:14px;line-height:24px;box-sizing:border-box">' + lines + '</section>' : '') +
+        (S.mode === 'side' || S.mode === 'overlay' ? '<article aria-label="Preview" style="flex:1 1 380px;min-width:0;padding:32px 40px 40px;box-sizing:border-box;' + (S.mode === 'side' ? 'border-left:1px solid ' + border + ';background:' + mix(bg, fg, 0.02) : 'max-width:760px') + '">' + blocks + '</article>' : '') +
       '</main></div>' +
     '<footer style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:0 16px;min-height:28px;background:' + chrome + ';border-top:1px solid ' + border + ';font-size:11px;color:' + muted + '">' +
-      '<span style="display:flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:7px;height:7px;border-radius:4px;background:#34C759"></span>Saved</span><span>' + words + ' words</span><span>' + src.length + ' lines</span><span style="margin-left:auto">' + esc(theme.name) + ' · ' + (dark ? 'Dark' : 'Light') + '</span></footer>';
+      '<span style="display:flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:7px;height:7px;border-radius:4px;background:#34C759"></span>Saved</span><span>' + words + ' words</span><span>' + src.length + ' lines</span><span>Ln 1, Col 1</span><span style="margin-left:auto">' + esc(theme.name) + ' · ' + (dark ? 'Dark' : 'Light') + '</span></footer>';
 
   app.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => open(b.dataset.open));
   app.querySelectorAll('[data-folder]').forEach((b) => b.onclick = () => { S.closed[b.dataset.folder] = !S.closed[b.dataset.folder]; render(); });
