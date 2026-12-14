@@ -22,7 +22,7 @@ final class FolderContentViewController: NSViewController {
   private let inputCover = FolderInputCover()
 
   /// The title-bar strip behind the toolbar while no file is open. An editor draws its own.
-  private let titlebarStrip = FolderSolidBackgroundView()
+  let titlebarStrip = FolderSolidBackgroundView()
 
   /// Across the bottom: save state, words and lines, line and column, theme.
   let statusBar = FolderStatusBar()
@@ -58,8 +58,6 @@ final class FolderContentViewController: NSViewController {
 
   override func loadView() {
     let container = NSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
-    placeholder.frame = container.bounds.divided(atDistance: FolderStatusBar.height, from: .minYEdge).remainder
-    placeholder.autoresizingMask = [.width, .height]
     container.addSubview(placeholder)
 
     statusBar.frame = CGRect(x: 0, y: 0, width: container.bounds.width, height: FolderStatusBar.height)
@@ -73,6 +71,15 @@ final class FolderContentViewController: NSViewController {
       titlebarStrip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       titlebarStrip.trailingAnchor.constraint(equalTo: container.trailingAnchor),
       titlebarStrip.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+    ])
+
+    // The empty state starts below the strip, so nothing in the editor background color sits under the title bar
+    placeholder.translatesAutoresizingMaskIntoConstraints = false
+    NSLayoutConstraint.activate([
+      placeholder.topAnchor.constraint(equalTo: titlebarStrip.bottomAnchor),
+      placeholder.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      placeholder.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      placeholder.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -FolderStatusBar.height),
     ])
 
     view = container

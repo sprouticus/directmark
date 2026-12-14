@@ -142,6 +142,57 @@ final class FolderChromeColorTests: XCTestCase {
     XCTAssertNotIdentical(sidebar.filterField.currentEditor(), sidebar.renameFieldEditor)
   }
 
+  /// The title-bar strip over the editor side is the chrome color in a window that isn't in front,
+  /// with no file open and with one, in every theme.
+  func testTheStripIsTheChromeColorWhenInactiveWithOrWithoutAFile() async throws {
+    let controller = try XCTUnwrap(controller)
+    let root = try XCTUnwrap(root)
+    let window = try XCTUnwrap(controller.window)
+    let content = controller.contentController
+
+    // Another folder window in front, as with the Journal window behind
+    let other = try FolderTestSupport.makeFolder("FolderChromeColorTestsFront", files: ["front.md"])
+    defer { try? FileManager.default.removeItem(at: other) }
+    let front = FolderWindowController.open(folder: other)
+    front.window?.makeKeyAndOrderFront(nil)
+    controller.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: window))
+    XCTAssertFalse(window.isKeyWindow)
+    XCTAssertFalse(window.isMainWindow)
+
+    for hasFile in [false, true] {
+      if hasFile {
+        controller.openFile(root.appending(path: "alpha.md"), focusEditor: false)
+        await controller.host.waitUntilIdle()
+      }
+
+      for theme in AppTheme.allCases {
+        let name = "\(theme.displayName) \(theme.isDark ? "Dark" : "Light"), \(hasFile ? "file open" : "no file")"
+        controller.applyTheme(theme)
+        window.contentView?.layoutSubtreeIfNeeded()
+        let palette = FolderPalette(theme: theme)
+
+        // macOS's own title-bar background, which took the empty editor's color, stays hidden
+        let systemBackgrounds = controller.splitView.editorTitlebarBackgrounds
+        XCTAssertFalse(systemBackgrounds.isEmpty, "\(name): the system's title-bar background is found")
+        XCTAssertTrue(systemBackgrounds.allSatisfy(\.isHidden), "\(name): hidden")
+        assertSame(try XCTUnwrap(window.backgroundColor), palette.chromeColor, "\(name): window")
+
+        if hasFile {
+          // The editor paints its own strip, in the folder palette's color
+          XCTAssertTrue(content.titlebarStrip.isHidden, name)
+          assertSame(try XCTUnwrap(FolderWindowController.chromeColor(in: window, theme: theme)), palette.chromeColor, "\(name): editor's strip")
+        } else {
+          XCTAssertFalse(content.titlebarStrip.isHidden, name)
+          XCTAssertGreaterThan(content.titlebarStrip.frame.height, 0, name)
+          assertSame(try XCTUnwrap(content.titlebarStrip.color), palette.chromeColor, "\(name): strip")
+          XCTAssertLessThanOrEqual(content.placeholder.frame.maxY, content.titlebarStrip.frame.minY + 0.5, "\(name): empty state below the strip")
+        }
+      }
+    }
+
+    front.window?.close()
+  }
+
   func testSelectedRowUsesTheAccentAndItsText() async throws {
     let controller = try XCTUnwrap(controller)
     let root = try XCTUnwrap(root)

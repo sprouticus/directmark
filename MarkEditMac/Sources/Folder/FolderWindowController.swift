@@ -63,7 +63,7 @@ final class FolderWindowController: NSWindowController {
 
   /// The chrome colors for the current theme.
   private(set) var palette = FolderPalette.current
-  private let splitView: FolderSplitView = {
+  let splitView: FolderSplitView = {
     let splitView = FolderSplitView()
     splitView.isVertical = true
     splitView.dividerStyle = .thin
@@ -490,6 +490,7 @@ extension FolderWindowController: NSWindowDelegate {
   }
 
   func windowDidBecomeKey(_ notification: Notification) {
+    splitView.hideEditorTitlebarBackground()
     startScrollTracking()
     let editor = currentEditor
     if needsUpdateFocus {
@@ -508,6 +509,7 @@ extension FolderWindowController: NSWindowDelegate {
   }
 
   func windowDidResignKey(_ notification: Notification) {
+    splitView.hideEditorTitlebarBackground() // AppKit restyles the title bar for inactive windows
     stopScrollTracking()
     captureViewMode(from: currentEditor)
     Task {
@@ -637,11 +639,30 @@ private extension FolderWindowController {
 }
 
 /// The folder window's split view, with its divider in the theme's border color.
-private final class FolderSplitView: NSSplitView {
+final class FolderSplitView: NSSplitView {
   var dividerColorOverride: NSColor?
 
   override var dividerColor: NSColor {
     dividerColorOverride ?? super.dividerColor
+  }
+
+  override func layout() {
+    super.layout()
+    hideEditorTitlebarBackground()
+  }
+
+  /// macOS's own title-bar backgrounds over the editor side, with its scroll edge effect, which takes the color
+  /// of what's under it, such as the empty editor area, rather than the strip. Single-file windows hide theirs
+  /// too (`EditorWindow`), leaving the strip in the theme's color. The sidebar side keeps its own.
+  var editorTitlebarBackgrounds: [NSView] {
+    let sidebarEdge = arrangedSubviews.first.map { isSubviewCollapsed($0) ? 0 : $0.frame.maxX } ?? 0
+    return subviews.filter { $0.className == "NSTitlebarBackgroundView" && $0.frame.minX >= sidebarEdge - 1 }
+  }
+
+  func hideEditorTitlebarBackground() {
+    for view in editorTitlebarBackgrounds where !view.isHidden {
+      view.isHidden = true
+    }
   }
 }
 
