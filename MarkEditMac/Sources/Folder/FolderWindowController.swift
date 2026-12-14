@@ -46,8 +46,12 @@ final class FolderWindowController: NSWindowController {
   /// Where the open file was last seen scrolled to.
   var scrollAnchor: FolderScrollAnchor?
   var scrollTimer: Timer?
-  /// The view mode to show files in, as the Markdown View Modes extension names it.
+  /// The view mode to show files in: the Markdown View Modes button's segment, by icon name. See FolderViewMode.
   var savedViewMode: String?
+  /// Reading the view mode of a file, while it runs. Putting a mode on the next file waits for it.
+  var viewModeCapture: Task<Void, Never>?
+  /// The editor the window last put its view mode on, whose mode it may read back.
+  weak var viewModeEditor: EditorViewController?
   /// Reopening the window's file, folders, history and scroll position after a relaunch, while it runs.
   var restoreTask: Task<Void, Never>?
   /// The editor the toolbar's MarkEdit and extension buttons act on.
@@ -348,7 +352,15 @@ extension FolderWindowController {
 
   /// An editor registered or dropped extension buttons. Places them if it's the editor on screen in a folder window.
   static func editorDidUpdateToolbarItems(_ editor: EditorViewController) {
-    openControllers.first { $0.currentEditor === editor }?.updateExtensionToolbarItems()
+    guard let controller = (openControllers.first { $0.currentEditor === editor }) else {
+      return
+    }
+
+    controller.updateExtensionToolbarItems()
+    Task {
+      // The extension registers its button as a file loads, which can be after the file is on screen
+      await controller.applyViewMode()
+    }
   }
 
   /// The editor on screen in `window`, if it's a folder window.
@@ -369,6 +381,8 @@ extension FolderWindowController: FolderEditorHostDelegate {
       await captureScrollPosition()
     }
 
+    captureViewMode(from: currentEditor)
+
     // Keys typed into the editor during a switch must not land in the file being left
     contentController.beginBlockingInput(takeFocus: takeFocus || contentController.editorHasFocus)
   }
@@ -378,6 +392,10 @@ extension FolderWindowController: FolderEditorHostDelegate {
     session.showCurrentFile(entry?.url)
     if entry?.editor !== toolbarEditor {
       rebindEditorToolbarItems()
+    }
+
+    Task {
+      await applyViewMode()
     }
 
     updateTitle()
@@ -470,6 +488,7 @@ extension FolderWindowController: NSWindowDelegate {
 
   func windowDidResignKey(_ notification: Notification) {
     stopScrollTracking()
+    captureViewMode(from: currentEditor)
     Task {
       await captureScrollPosition()
     }

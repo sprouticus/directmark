@@ -178,12 +178,13 @@ extension FolderWindowController {
     _ = try? await editor.webView.evaluateJavaScript(script)
   }
 
-  /// Checks the scroll position every 2 seconds while the window is the active one.
+  /// Checks the scroll position and view mode every 2 seconds while the window is the active one.
   func startScrollTracking() {
     scrollTimer?.invalidate()
     scrollTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
       Task { @MainActor in
         await self?.captureScrollPosition()
+        self?.captureViewMode(from: self?.currentEditor)
       }
     }
   }

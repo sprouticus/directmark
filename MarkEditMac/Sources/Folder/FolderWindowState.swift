@@ -39,7 +39,7 @@ struct FolderWindowState: Codable, Equatable {
   var sidebarWidth: Double = FolderPreferences.defaultSidebarWidth
   var isSidebarCollapsed = false
 
-  /// The view mode from the Markdown View Modes extension, as its toolbar names it.
+  /// The view mode from the Markdown View Modes extension: its button segment's icon name, the same in every language.
   var viewMode: String?
 
   /// The state's paths turned back into files and folders that still exist.
