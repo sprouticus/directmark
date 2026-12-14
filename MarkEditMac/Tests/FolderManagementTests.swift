@@ -190,6 +190,31 @@ final class FolderManagementTests: XCTestCase {
     XCTAssertFalse(FolderPaths.fileExists(try url("sub")))
   }
 
+  func testAnEmptyFolderGoesWithoutAskingButOneWithOnlyHiddenFilesAsks() async throws {
+    let controller = try XCTUnwrap(controller)
+    answerAlerts(with: .alertSecondButtonReturn) // Cancel, if asked
+
+    let emptyResult = await controller.createFolder(near: try XCTUnwrap(root))
+    let empty = try XCTUnwrap(emptyResult)
+    controller.window?.makeFirstResponder(controller.sidebarController.outlineView) // Leave the name as it is
+    let emptyTrashResult = await controller.trashItem(empty)
+    let emptyInTrash = try XCTUnwrap(emptyTrashResult)
+    trashed.append(emptyInTrash)
+    XCTAssertTrue(alerts.isEmpty, "Nothing in it, so no question")
+    XCTAssertFalse(FolderPaths.fileExists(empty))
+
+    let hiddenOnly = try url("hidden-only")
+    try FileManager.default.createDirectory(at: hiddenOnly, withIntermediateDirectories: false)
+    try Data().write(to: hiddenOnly.appending(path: ".DS_Store"))
+    controller.session.keepFolder(hiddenOnly)
+    await controller.session.reload()
+
+    let kept = await controller.trashItem(hiddenOnly)
+    XCTAssertNil(kept, "Cancelled")
+    XCTAssertEqual(alerts.last?.informativeText, "It contains 1 item, including 1 that isn’t shown in the sidebar.")
+    XCTAssertTrue(FolderPaths.fileExists(hiddenOnly))
+  }
+
   func testMenuItemsForARowAndForEmptySpace() throws {
     let controller = try XCTUnwrap(controller)
     let rowTitles = controller.sidebarMenuItems(for: try url("a.md")).map(\.title)

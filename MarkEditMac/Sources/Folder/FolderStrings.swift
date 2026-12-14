@@ -67,7 +67,7 @@ enum FolderStrings {
     "Move “\(name)” to the Trash?"
   }
 
-  /// Nil for an empty folder, which needs no explanation.
+  /// Nil for an empty folder, which is trashed without asking.
   static func trashFolderMessage(total: Int, hidden: Int) -> String? {
     guard total > 0 else {
       return nil

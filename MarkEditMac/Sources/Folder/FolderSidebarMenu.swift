@@ -119,15 +119,20 @@ extension FolderWindowController {
     return destination
   }
 
-  /// Moves `url` to the Trash, asking first for a folder. Open files inside are saved and closed first.
+  /// Moves `url` to the Trash, asking first for a folder that holds anything, hidden files included.
+  /// Open files inside are saved and closed first.
   /// Returns where it ended up in the Trash, or nil if it wasn't trashed.
   @discardableResult
   func trashItem(_ url: URL, confirm: Bool = true) async -> URL? {
-    if confirm, let node = session.node(for: url), node.isFolder {
-      let total = FolderFileOperations.itemCount(in: url)
-      let hidden = max(0, total - Self.rowCount(node.children))
+    let isFolder = session.node(for: url)?.isFolder ?? url.hasDirectoryPath
+    let total = isFolder ? FolderFileOperations.itemCount(in: url) : 0
+
+    // A folder with nothing at all in it goes without asking
+    if confirm, isFolder, total > 0 {
+      let node = session.node(for: url)
+      let hidden = max(0, total - Self.rowCount(node?.children ?? []))
       let response = await showAlert(
-        title: FolderStrings.trashFolderTitle(node.name),
+        title: FolderStrings.trashFolderTitle(url.lastPathComponent),
         message: FolderStrings.trashFolderMessage(total: total, hidden: hidden),
         buttons: [FolderStrings.trashButton, FolderStrings.cancelButton]
       )

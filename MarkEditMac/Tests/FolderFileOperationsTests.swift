@@ -95,7 +95,11 @@ final class FolderFileOperationsTests: XCTestCase {
       try Data().write(to: folder.appending(path: name))
     }
 
-    XCTAssertEqual(FolderFileOperations.itemCount(in: folder), 4, "a.md, b.png, inner and inner/c.pdf; hidden items left out")
+    XCTAssertEqual(FolderFileOperations.itemCount(in: folder), 5, "a.md, b.png, .hidden, inner and inner/c.pdf")
+
+    let empty = root.appending(path: "empty", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: false)
+    XCTAssertEqual(FolderFileOperations.itemCount(in: empty), 0)
 
     let trashed = try await FolderFileOperations.trash(folder)
     XCTAssertFalse(FolderPaths.fileExists(folder))

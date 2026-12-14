@@ -160,7 +160,10 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Folders when a window opens? | Collapsed, with no count badges for now (the mockup shows them). |
 | Dragging a folder onto the Dock icon? | Deferred to milestone 4. |
 | New folders, which have no markdown files yet? | A folder made in the window stays visible until the window closes or the folder is deleted. Other folders with no markdown files stay hidden. |
-| Confirm Move to Trash? | Files: no, as in Finder, since the Trash can be emptied back. Folders: yes, because the sidebar hides non-markdown files. Title "Move "<name>" to the Trash?", body "It contains N items, including M that aren't shown in the sidebar." (second half dropped when M is 0), buttons Cancel / Move to Trash. |
+| Confirm Move to Trash? | Files: no, as in Finder, since the Trash can be emptied back. Folders: yes when the folder holds anything, hidden files such as .DS_Store included, because the sidebar hides non-markdown files; a folder with nothing at all in it goes without asking. Title "Move "<name>" to the Trash?", body "It contains N items, including M that aren't shown in the sidebar." (N counts hidden items; second half dropped when M is 0), buttons Cancel / Move to Trash. Prompts use curly quotes, as macOS does. |
+| Trashing the open file from the sidebar? | It's saved first, then closed, and the window shows "No File Open". (A file moved by another app stays on screen; see below.) |
+| Default button in the extension prompt? | Keep, as in Finder, so Return keeps the old extension. |
+| The folder itself renamed or deleted while its window is open? | The sidebar shows "Can't Open Folder" with the system's message; open files stay open. Following the folder is deferred. |
 | ⌘P in a single-file window? | Opens MarkEdit's Quick Search. In a folder window it opens Quick Open over the folder's files. |
 | Renaming to a non-markdown name? | A name typed without an extension keeps the old one. A non-markdown extension asks first: title "Change the extension to ".txt"?", body ""<name>" won't appear in the sidebar, because it only lists markdown files.", buttons Keep ".md" / Use ".txt". Names starting with "." are refused. |
 | How to start a rename? | Right-click › Rename only. A click on a selected row already puts the cursor in the editor, so there's no Finder-style slow click to rename. |
@@ -176,6 +179,12 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Editor state leaks between files | Undo history, find state or scroll position may carry over when the web view is reused. | Reset the editor fully on each switch, or keep a small pool of editors. |
 | Upstream changes conflict | MarkEdit releases often, and edits to core files make merges painful. | Put new code in new files and keep core edits to a few marked hooks. |
 | Large folders feel slow | A recursive scan of thousands of files blocks the UI if done on the main thread. | Scan in the background, cap the count and load subfolders lazily. |
+
+## Deferred
+
+Agreed ideas, not scheduled in any milestone yet.
+
+- **Follow a renamed or moved folder window.** When the window's own folder is renamed or moved, keep the window open on its new location, instead of showing "Can't Open Folder".
 
 ## Fork housekeeping
 

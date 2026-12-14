@@ -166,12 +166,12 @@ enum FolderFileOperations {
     }.value
   }
 
-  /// Everything inside a folder as Finder would count it, hidden items left out.
+  /// Everything inside a folder, hidden items such as .DS_Store included. Zero only for a folder with nothing at all in it.
   static func itemCount(in folder: URL) -> Int {
     let enumerator = FileManager.default.enumerator(
       at: folder,
       includingPropertiesForKeys: nil,
-      options: [.skipsHiddenFiles, .skipsPackageDescendants]
+      options: [.skipsPackageDescendants]
     )
 
     var count = 0
