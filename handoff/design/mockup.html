@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarkEdit Folders – interactive mockup</title>
+<style>
+  body { margin: 0; background: #888; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; }
+  .wrap { padding: 24px; display: flex; justify-content: center; }
+  .win { width: 100%; max-width: 1280px; min-height: 800px; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; font-size: 13px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  button, select, input { font: inherit; }
+  .sr { position: absolute; left: -9999px; }
+  .row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 30px; border: 0; border-radius: 6px; cursor: pointer; text-align: left; font-size: 13px; box-sizing: border-box; padding-right: 8px; }
+  .icon { width: 44px; height: 32px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; color: inherit; }
+  .seg button { border: 0; border-radius: 5px; padding: 0 12px; height: 28px; font-size: 12px; cursor: pointer; }
+  .mono { font-family: 'SF Mono', ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<div class="wrap"><div class="win" id="app"></div></div>
+<script>
+// Palettes from MarkEdit's AppTheme.swift: [background, text, accent, keyword, string, comment]
+const THEMES = {
+  light: [
+    { id: 'github', name: 'GitHub', p: ['#ffffff', '#1f2328', '#0550ae', '#cf222e', '#0a3069', '#6e7781'] },
+    { id: 'xcode', name: 'Xcode', p: ['#ffffff', '#000000', '#0b4f79', '#9b2393', '#c41a16', '#5d6c79'] },
+    { id: 'winter', name: 'Winter is Coming', p: ['#ffffff', '#3e3e3e', '#034c7c', '#0991b6', '#a44185', '#357b42'] },
+    { id: 'minimal', name: 'Minimal', p: ['#ffffff', '#3a3a3c', '#000000', '#3a3a3c', '#000000', '#8e8e93'] },
+    { id: 'rosepine', name: 'Rosé Pine Dawn', p: ['#faf4ed', '#575279', '#56949f', '#286983', '#ea9d34', '#9893a5'] },
+    { id: 'solarized', name: 'Solarized', p: ['#fdf6e3', '#586e75', '#268bd2', '#859900', '#2aa198', '#93a1a1'] }
+  ],
+  dark: [
+    { id: 'github', name: 'GitHub', p: ['#0d1117', '#e6edf3', '#79c0ff', '#ff7b72', '#a5d6ff', '#8b949e'] },
+    { id: 'xcode', name: 'Xcode', p: ['#1f1f24', '#dedede', '#5dd8ff', '#fc5fa3', '#fc6a5d', '#6c7986'] },
+    { id: 'dracula', name: 'Dracula', p: ['#282a36', '#f8f8f2', '#bd93f9', '#ff79c6', '#f1fa8c', '#6272a4'] },
+    { id: 'cobalt', name: 'Cobalt', p: ['#193549', '#e1efff', '#ffc600', '#ff9d00', '#a5ff90', '#0088ff'] },
+    { id: 'winter', name: 'Winter is Coming', p: ['#282822', '#ffffff', '#5abeb0', '#00bff9', '#bcf0c0', '#999999'] },
+    { id: 'minimal', name: 'Minimal', p: ['#1e1e1e', '#d1d1d6', '#ffffff', '#d1d1d6', '#ffffff', '#8e8e93'] },
+    { id: 'synthwave', name: "SynthWave '84", p: ['#262335', '#f0eff1', '#f92aad', '#f4eee4', '#ff8b39', '#848bbd'] },
+    { id: 'nightowl', name: 'Night Owl', p: ['#011627', '#d6deeb', '#82b1ff', '#c792ea', '#ecc48d', '#637777'] },
+    { id: 'rosepine', name: 'Rosé Pine', p: ['#191724', '#e0def4', '#9ccfd8', '#31748f', '#f6c177', '#6e6a86'] },
+    { id: 'solarized', name: 'Solarized', p: ['#002b36', '#93a1a1', '#268bd2', '#859900', '#2aa198', '#657b83'] }
+  ]
+};
+const FILES = {
+  'README.md': ['# Notes', 'Everything I am working on, in plain markdown.', '', '- projects/ — active work', '- journal/ — daily notes', '- ideas/ — someday, maybe'],
+  'projects/markedit-fork.md': ['# MarkEdit Folders', 'A fork of MarkEdit that opens a whole folder of markdown files.', '', '## Goals', '- Sidebar lists every .md file in the folder', '- Click a file to edit it in the same window', '- Save automatically before switching files', '', '## Open questions', '- [ ] Watch the folder for new files?', '- [ ] One window per folder, or tabs?', '', '```', 'open -a "MarkEdit Folders" ~/Notes', '```'],
+  'projects/launch-plan.md': ['# Launch plan', '', '## This week', '- [ ] Finish the sidebar prototype', '- [ ] Test with a folder of 500 files', '', '## Next', '- Quick Open (⌘P) across the folder', '- Rename and move files from the sidebar'],
+  'projects/research.md': ['# Research', '', '## Prior art', '- markview: browse a folder of markdown in the browser', '- MarkEdit: fast native editor, one file per window', '', '## Takeaway', 'Browse like markview, edit like MarkEdit.'],
+  'journal/2026-12-13.md': ['# Sunday, Dec 13', 'Sketched the folder sidebar.', '', 'Next: decide how saving works when switching files.'],
+  'journal/2026-12-12.md': ['# Saturday, Dec 12', 'Read through the MarkEdit source. CodeMirror 6 inside a native Mac window.'],
+  'ideas/themes.md': ['# Theme ideas', '- Paper', '- Solarized', '- High contrast'],
+  'inbox.md': ['# Inbox', '- Try a dark theme', '- Add "Reveal in Finder" to the right-click menu']
+};
+const TREE = [
+  { file: 'README.md' },
+  { folder: 'projects', children: ['projects/markedit-fork.md', 'projects/launch-plan.md', 'projects/research.md'] },
+  { folder: 'journal', children: ['journal/2026-12-13.md', 'journal/2026-12-12.md'] },
+  { folder: 'ideas', children: ['ideas/themes.md'] },
+  { file: 'inbox.md' }
+];
+
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const x = hex(a), y = hex(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const lum = (c) => hex(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function parse(src) {
+  let inCode = false;
+  return src.map((t, i) => {
+    let kind = 'p', marker = '', text = t;
+    if (t.startsWith('```')) { inCode = !inCode; kind = 'fence'; marker = t; text = ''; }
+    else if (inCode) kind = 'code';
+    else if (t.startsWith('## ')) { kind = 'h2'; marker = '## '; text = t.slice(3); }
+    else if (t.startsWith('# ')) { kind = 'h1'; marker = '# '; text = t.slice(2); }
+    else if (t.startsWith('- [ ] ')) { kind = 'task'; marker = '- [ ] '; text = t.slice(6); }
+    else if (t.startsWith('- ')) { kind = 'li'; marker = '- '; text = t.slice(2); }
+    else if (t === '') kind = 'blank';
+    return { n: i + 1, kind, marker, text };
+  });
+}
+
+const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+const S = { sel: 'projects/markedit-fork.md', closed: { ideas: true }, q: '', mode: 'split', sidebar: true, appearance: prefersDark ? 'dark' : 'light', light: 'github', dark: 'github', history: ['projects/markedit-fork.md'], pos: 0 };
+
+function open(f) {
+  if (S.sel === f) return;
+  S.history = S.history.slice(0, S.pos + 1).concat(f); S.pos = S.history.length - 1; S.sel = f; render();
+}
+function go(d) { const p = S.pos + d; if (p < 0 || p >= S.history.length) return; S.pos = p; S.sel = S.history[p]; render(); }
+
+const SVG = {
+  sidebar: '<svg aria-hidden="true" width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1" y="1" width="16" height="14" rx="3"/><line x1="6.5" y1="1" x2="6.5" y2="15"/></svg>',
+  back: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 2L4 7l5 5"/></svg>',
+  fwd: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 2l5 5-5 5"/></svg>',
+  moon: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M13.5 9.8A5.8 5.8 0 0 1 6.2 2.5a5.8 5.8 0 1 0 7.3 7.3z"/></svg>',
+  sun: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9L13 13M3 13l1.1-1.1M11.9 4.1L13 3"/></svg>',
+  newfile: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M9 1.5H4a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 4 14.5h8a1.5 1.5 0 0 0 1.5-1.5V6"/><path d="M12.5 1v4M10.5 3h4"/></svg>',
+  search: '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="6" r="4.5"/><line x1="9.5" y1="9.5" x2="13" y2="13"/></svg>',
+  chev: (open) => '<svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="flex:none;transform:rotate(' + (open ? 90 : 0) + 'deg)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 2l3 3-3 3"/></svg>',
+  folder: (c) => '<svg aria-hidden="true" width="16" height="14" viewBox="0 0 16 14" fill="' + c + '"><path d="M1 3a1.5 1.5 0 0 1 1.5-1.5h3.6l1.6 1.6h5.8A1.5 1.5 0 0 1 15 4.6v6.9a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 11.5z"/></svg>',
+  file: '<svg aria-hidden="true" width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 1.5h6l3 3v10h-9z"/><path d="M4.5 9.5v-2l1.2 1.4 1.2-1.4v2M9.5 7.5v2M8.6 8.7l.9.9.9-.9"/></svg>'
+};
+
+function render() {
+  const dark = S.appearance === 'dark';
+  const list = THEMES[S.appearance];
+  const theme = list.find((t) => t.id === (dark ? S.dark : S.light)) || list[0];
+  const [bg, fg, acc, kw, str, cm] = theme.p;
+  const chrome = mix(bg, fg, dark ? 0.06 : 0.045), side = mix(bg, fg, dark ? 0.08 : 0.065), border = mix(bg, fg, dark ? 0.18 : 0.14);
+  let muted = mix(bg, fg, 0.62); if (contrast(muted, side) < 4.5) muted = mix(bg, fg, 0.75);
+  const field = dark ? mix(bg, fg, 0.12) : bg;
+  const selFg = contrast(acc, bg) >= contrast(acc, fg) ? bg : fg;
+  const codeBg = mix(bg, fg, dark ? 0.07 : 0.04);
+
+  const q = S.q.trim().toLowerCase();
+  const rowHTML = (f, depth, hint) => {
+    const on = S.sel === f;
+    return '<button class="row" data-open="' + esc(f) + '" style="padding-left:' + (8 + depth * 18) + 'px;background:' + (on ? acc : 'transparent') + ';color:' + (on ? selFg : fg) + '"><span style="width:10px"></span>' + SVG.file +
+      '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(f.split('/').pop()) + '</span><span style="margin-left:auto;font-size:11px;color:' + (on ? selFg : muted) + '">' + esc(hint || '') + '</span></button>';
+  };
+  let rows = '';
+  if (q) Object.keys(FILES).filter((f) => f.toLowerCase().includes(q)).forEach((f) => { rows += rowHTML(f, 0, f.includes('/') ? f.split('/')[0] : ''); });
+  else TREE.forEach((n) => {
+    if (n.file) { rows += rowHTML(n.file, 0); return; }
+    const opened = !S.closed[n.folder];
+    rows += '<button class="row" data-folder="' + n.folder + '" aria-expanded="' + opened + '" style="padding-left:8px;background:transparent;color:' + fg + '"><span style="color:' + muted + '">' + SVG.chev(opened) + '</span>' + SVG.folder(acc) +
+      '<span>' + n.folder + '</span><span style="margin-left:auto;font-size:11px;color:' + muted + '">' + n.children.length + '</span></button>';
+    if (opened) n.children.forEach((f) => { rows += rowHTML(f, 1); });
+  });
+
+  const src = FILES[S.sel], parsed = parse(src);
+  const lines = parsed.map((l) => {
+    let ms = 'color:' + cm, ts = 'color:' + fg;
+    if (l.kind === 'h1') ts = 'color:' + acc + ';font-weight:700;font-size:17px';
+    if (l.kind === 'h2') ts = 'color:' + acc + ';font-weight:700;font-size:15px';
+    if (l.kind === 'li' || l.kind === 'task') ms = 'color:' + kw;
+    if (l.kind === 'code') ts = 'color:' + str;
+    const rowBg = (l.kind === 'code' || l.kind === 'fence') ? 'background:' + codeBg : '';
+    return '<div style="display:flex;min-height:24px;' + rowBg + '"><span aria-hidden="true" style="width:36px;flex:none;text-align:right;padding-right:16px;font-size:12px;color:' + cm + '">' + l.n + '</span><span style="flex:1;min-width:0;white-space:pre-wrap"><span style="' + ms + '">' + esc(l.marker) + '</span><span style="' + ts + '">' + esc(l.text) + '</span></span></div>';
+  }).join('');
+  const blocks = parsed.filter((l) => l.kind !== 'fence' && l.kind !== 'blank').map((l) => {
+    const t = esc(l.text);
+    if (l.kind === 'h1') return '<h1 style="font-size:26px;margin:0 0 12px;line-height:1.25">' + t + '</h1>';
+    if (l.kind === 'h2') return '<h2 style="font-size:18px;margin:20px 0 8px">' + t + '</h2>';
+    if (l.kind === 'li') return '<div style="display:flex;gap:10px;font-size:15px;line-height:1.6;padding-left:4px"><span style="color:' + muted + '">•</span><span>' + t + '</span></div>';
+    if (l.kind === 'task') return '<div style="display:flex;gap:10px;align-items:baseline;font-size:15px;line-height:1.6;padding-left:4px"><span style="width:12px;height:12px;flex:none;border:1.5px solid ' + muted + ';border-radius:3px;position:relative;top:2px"></span><span>' + t + '</span></div>';
+    if (l.kind === 'code') return '<pre class="mono" style="font-size:13px;color:' + str + ';background:' + codeBg + ';border-radius:6px;padding:10px 12px;margin:12px 0;white-space:pre-wrap">' + t + '</pre>';
+    return '<p style="font-size:15px;line-height:1.6;margin:0 0 8px">' + t + '</p>';
+  }).join('');
+
+  const seg = (m, label) => '<button data-mode="' + m + '" aria-pressed="' + (S.mode === m) + '" style="' + (S.mode === m ? 'background:' + (dark ? mix(bg, fg, 0.28) : bg) + ';color:' + fg + ';font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.2)' : 'background:transparent;color:' + fg) + '">' + label + '</button>';
+  const words = src.join(' ').replace(/[#\-\[\]`]/g, ' ').split(/\s+/).filter(Boolean).length;
+  const parts = S.sel.split('/'); const name = parts.pop();
+  const app = document.getElementById('app');
+  app.style.cssText += ';background:' + bg + ';color:' + fg + ';color-scheme:' + S.appearance;
+  app.innerHTML =
+    '<header style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:' + chrome + ';border-bottom:1px solid ' + border + ';min-height:52px;box-sizing:border-box">' +
+      '<div aria-hidden="true" style="display:flex;gap:8px;padding-right:8px"><span style="width:12px;height:12px;border-radius:6px;background:#FF5F57"></span><span style="width:12px;height:12px;border-radius:6px;background:#FEBC2E"></span><span style="width:12px;height:12px;border-radius:6px;background:#28C840"></span></div>' +
+      '<button class="icon" id="tSide" aria-label="Toggle sidebar">' + SVG.sidebar + '</button>' +
+      '<button class="icon" id="back" aria-label="Back (⌘[)" style="width:32px;opacity:' + (S.pos > 0 ? 1 : .35) + '">' + SVG.back + '</button>' +
+      '<button class="icon" id="fwd" aria-label="Forward (⌘])" style="width:32px;opacity:' + (S.pos < S.history.length - 1 ? 1 : .35) + '">' + SVG.fwd + '</button>' +
+      '<div style="display:flex;flex-direction:column;flex:1 1 160px;min-width:0"><div style="font-weight:600">' + esc(name) + '</div><div style="font-size:11px;color:' + muted + '">~/Notes/' + esc(parts.join('/')) + '</div></div>' +
+      '<button class="icon" id="tApp" aria-label="' + (dark ? 'Switch to light appearance' : 'Switch to dark appearance') + '">' + (dark ? SVG.moon : SVG.sun) + '</button>' +
+      '<label style="display:flex;align-items:center;gap:6px"><span style="font-size:11px;color:' + muted + '">Theme</span><select id="theme" style="font-size:12px;height:28px;padding:0 8px;border-radius:6px;border:1px solid ' + border + ';background:' + field + ';color:' + fg + '">' +
+        list.map((t) => '<option value="' + t.id + '"' + (t.id === theme.id ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select></label>' +
+      '<div class="seg" role="group" aria-label="View mode" style="display:flex;background:' + mix(bg, fg, dark ? 0.14 : 0.09) + ';border-radius:7px;padding:2px;gap:2px">' + seg('edit', 'Edit') + seg('split', 'Split') + seg('preview', 'Preview') + '</div>' +
+      '<button class="icon" aria-label="New file in folder">' + SVG.newfile + '</button>' +
+    '</header>' +
+    '<div style="display:flex;flex-wrap:wrap;flex:1;min-height:0">' +
+      (S.sidebar ? '<nav aria-label="Folder" style="flex:1 1 248px;max-width:100%;box-sizing:border-box;background:' + side + ';border-right:1px solid ' + border + ';padding:12px 8px;display:flex;flex-direction:column;gap:8px">' +
+        '<label style="display:flex;align-items:center;gap:6px;background:' + field + ';border:1px solid ' + border + ';border-radius:7px;padding:0 8px;height:30px;color:' + muted + '">' + SVG.search + '<span class="sr">Filter files</span><input id="filter" value="' + esc(S.q) + '" placeholder="Filter files  ⌘P" style="border:0;outline:none;background:transparent;font-size:13px;flex:1;min-width:0;color:' + fg + '"></label>' +
+        '<div style="display:flex;justify-content:space-between;padding:6px 8px 2px;font-size:11px;color:' + muted + '"><span style="font-weight:600;letter-spacing:.04em">NOTES</span><span>' + Object.keys(FILES).length + ' files</span></div>' +
+        '<div style="display:flex;flex-direction:column;gap:1px">' + rows + '</div></nav>' : '') +
+      '<main style="flex:999 1 560px;min-width:0;display:flex;flex-wrap:wrap">' +
+        (S.mode !== 'preview' ? '<section aria-label="Editor" class="mono" style="flex:1 1 380px;min-width:0;padding:28px 24px 40px 8px;font-size:14px;line-height:24px;box-sizing:border-box">' + lines + '</section>' : '') +
+        (S.mode !== 'edit' ? '<article aria-label="Preview" style="flex:1 1 380px;min-width:0;padding:32px 40px 40px;box-sizing:border-box;' + (S.mode === 'split' ? 'border-left:1px solid ' + border + ';background:' + mix(bg, fg, 0.02) : 'max-width:760px') + '">' + blocks + '</article>' : '') +
+      '</main></div>' +
+    '<footer style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:0 16px;min-height:28px;background:' + chrome + ';border-top:1px solid ' + border + ';font-size:11px;color:' + muted + '">' +
+      '<span style="display:flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:7px;height:7px;border-radius:4px;background:#34C759"></span>Saved</span><span>' + words + ' words</span><span>' + src.length + ' lines</span><span style="margin-left:auto">' + esc(theme.name) + ' · ' + (dark ? 'Dark' : 'Light') + '</span></footer>';
+
+  app.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => open(b.dataset.open));
+  app.querySelectorAll('[data-folder]').forEach((b) => b.onclick = () => { S.closed[b.dataset.folder] = !S.closed[b.dataset.folder]; render(); });
+  app.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; render(); });
+  document.getElementById('tSide').onclick = () => { S.sidebar = !S.sidebar; render(); };
+  document.getElementById('tApp').onclick = () => { S.appearance = dark ? 'light' : 'dark'; render(); };
+  document.getElementById('back').onclick = () => go(-1);
+  document.getElementById('fwd').onclick = () => go(1);
+  document.getElementById('theme').onchange = (e) => { S[S.appearance] = e.target.value; render(); };
+  const filter = document.getElementById('filter');
+  if (filter) filter.oninput = (e) => { S.q = e.target.value; const pos = e.target.selectionStart; render(); const f = document.getElementById('filter'); f.focus(); f.setSelectionRange(pos, pos); };
+}
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey && e.key === '[') { e.preventDefault(); go(-1); }
+  if (e.metaKey && e.key === ']') { e.preventDefault(); go(1); }
+  if (e.metaKey && e.key.toLowerCase() === 'p') { e.preventDefault(); const f = document.getElementById('filter'); if (f) f.focus(); }
+});
+render();
+</script>
+</body>
+</html>
