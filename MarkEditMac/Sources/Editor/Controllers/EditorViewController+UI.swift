@@ -120,7 +120,7 @@ extension EditorViewController {
 
   func updateWindowColors(_ theme: AppTheme) {
     let titlebarView = view.window?.titlebarView
-    let backgroundColor = webBackgroundColor ?? theme.windowBackground
+    let backgroundColor = FolderWindowController.chromeColor(in: view.window, theme: theme) ?? webBackgroundColor ?? theme.windowBackground // FOLDERS: Theme strip color
 
     view.window?.backgroundColor = backgroundColor
     titlebarView?.layerBackgroundColor = backgroundColor
@@ -130,7 +130,7 @@ extension EditorViewController {
 
     let isMainWindow = view.window?.isMainWindow ?? false
     let isFullscreen = view.window?.styleMask.contains(.fullScreen) ?? false
-    let reduceTransparency = !isMainWindow || AppDesign.reduceTransparency || isFullscreen
+    let reduceTransparency = !isMainWindow || AppDesign.reduceTransparency || isFullscreen || view.window is FolderWindow // FOLDERS: Solid strip
     let baseColor = backgroundColor.withAlphaComponent(reduceTransparency ? 1.0 : 0.01)
 
     view.window?.backgroundColor = baseColor

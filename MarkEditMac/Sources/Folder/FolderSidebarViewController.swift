@@ -39,8 +39,9 @@ final class FolderSidebarViewController: NSViewController {
   let outlineView = FolderOutlineView()
   let filterField = NSSearchField()
 
+  private(set) lazy var filterContainer = FolderFieldContainer(field: filterField)
   private let scrollView = NSScrollView()
-  private let statusView = NSHostingView(rootView: FolderSidebarStatusView(status: .loading))
+  let statusView = NSHostingView(rootView: FolderSidebarStatusView(status: .loading))
   private let truncatedLabel = NSTextField(labelWithString: "")
 
   private let header = FolderSidebarItem.header()
@@ -57,6 +58,15 @@ final class FolderSidebarViewController: NSViewController {
   private(set) var renamingURL: URL?
   private var renameCancelled = false
 
+  /// The theme's colors for the sidebar.
+  var palette: FolderPalette = .current {
+    didSet {
+      if palette != oldValue {
+        applyPalette()
+      }
+    }
+  }
+
   init(session: FolderSession) {
     self.session = session
     super.init(nibName: nil, bundle: nil)
@@ -68,9 +78,10 @@ final class FolderSidebarViewController: NSViewController {
   }
 
   override func loadView() {
-    let container = NSView(frame: CGRect(x: 0, y: 0, width: 248, height: 600))
+    let container = FolderSolidBackgroundView(frame: CGRect(x: 0, y: 0, width: 248, height: 600))
     view = container
 
+    _ = filterContainer // Gives the field its cell before the field is set up
     filterField.placeholderString = FolderStrings.filterPlaceholder
     filterField.sendsSearchStringImmediately = true
     filterField.sendsWholeSearchString = false
@@ -87,21 +98,20 @@ final class FolderSidebarViewController: NSViewController {
     scrollView.drawsBackground = false
 
     truncatedLabel.font = .preferredFont(forTextStyle: .callout)
-    truncatedLabel.textColor = .secondaryLabelColor
     truncatedLabel.alignment = .center
     truncatedLabel.isHidden = true
 
-    for subview in [scrollView, filterField, truncatedLabel, statusView] as [NSView] {
+    for subview in [scrollView, filterContainer, truncatedLabel, statusView] as [NSView] {
       subview.translatesAutoresizingMaskIntoConstraints = false
       container.addSubview(subview)
     }
 
     NSLayoutConstraint.activate([
-      filterField.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor, constant: 8),
-      filterField.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 10),
-      filterField.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -10),
+      filterContainer.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor, constant: 8),
+      filterContainer.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 10),
+      filterContainer.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -10),
 
-      scrollView.topAnchor.constraint(equalTo: filterField.bottomAnchor, constant: 6),
+      scrollView.topAnchor.constraint(equalTo: filterContainer.bottomAnchor, constant: 6),
       scrollView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       scrollView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
       scrollView.bottomAnchor.constraint(equalTo: truncatedLabel.topAnchor, constant: -4),
@@ -116,6 +126,7 @@ final class FolderSidebarViewController: NSViewController {
       statusView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
     ])
 
+    applyPalette()
     syncWithSession()
     observeSession()
   }
@@ -333,10 +344,32 @@ private extension FolderSidebarViewController {
     }
 
     if let status {
-      statusView.rootView = FolderSidebarStatusView(status: status)
+      statusView.rootView = FolderSidebarStatusView(status: status, palette: palette)
     }
 
     statusView.isHidden = status == nil
+  }
+
+  func applyPalette() {
+    guard isViewLoaded, let container = view as? FolderSolidBackgroundView else {
+      return
+    }
+
+    container.color = palette.sidebarColor
+    outlineView.backgroundColor = .clear
+    outlineView.palette = palette
+    filterContainer.apply(palette, placeholder: FolderStrings.filterPlaceholder)
+    truncatedLabel.textColor = palette.secondaryTextColor
+
+    let status = statusView.rootView.status
+    statusView.rootView = FolderSidebarStatusView(status: status, palette: palette)
+
+    outlineView.enumerateAvailableRowViews { rowView, _ in
+      (rowView as? FolderSidebarRowView)?.palette = palette
+      for column in 0..<rowView.numberOfColumns {
+        (rowView.view(atColumn: column) as? FolderSidebarPaletteCell)?.palette = palette
+      }
+    }
   }
 
   func scrollToRow(for url: URL) {
@@ -438,13 +471,23 @@ extension FolderSidebarViewController: NSOutlineViewDelegate {
       let cell = outlineView.makeView(withIdentifier: FolderSidebarHeaderCell.identifier, owner: nil) as? FolderSidebarHeaderCell
         ?? FolderSidebarHeaderCell()
       cell.configure(title: item.title, detail: item.detail)
+      cell.palette = palette
       return cell
     }
 
     let cell = outlineView.makeView(withIdentifier: FolderSidebarCell.identifier, owner: nil) as? FolderSidebarCell
       ?? FolderSidebarCell()
     cell.configure(name: item.title, isFolder: item.isFolder)
+    cell.palette = palette
     return cell
+  }
+
+  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
+    let rowView = outlineView.makeView(withIdentifier: FolderSidebarRowView.identifier, owner: nil) as? FolderSidebarRowView
+      ?? FolderSidebarRowView()
+    rowView.identifier = FolderSidebarRowView.identifier
+    rowView.palette = palette
+    return rowView
   }
 
   func outlineViewSelectionDidChange(_ notification: Notification) {
@@ -632,6 +675,7 @@ final class FolderSidebarItem: NSObject {
 /// The outline view, with Return reported to the sidebar instead of beeping.
 final class FolderOutlineView: NSOutlineView {
   var onReturn: (() -> Void)?
+  var palette: FolderPalette?
 
   override func keyDown(with event: NSEvent) {
     let returnKeys = [kVK_Return, kVK_ANSI_KeypadEnter].map { UInt16($0) }
@@ -644,8 +688,27 @@ final class FolderOutlineView: NSOutlineView {
   }
 }
 
-private final class FolderSidebarCell: NSTableCellView {
+/// A sidebar cell that draws in the theme's colors.
+private protocol FolderSidebarPaletteCell: AnyObject {
+  var palette: FolderPalette? { get set }
+}
+
+private final class FolderSidebarCell: NSTableCellView, FolderSidebarPaletteCell {
   static let identifier = NSUserInterfaceItemIdentifier("FolderSidebarCell")
+
+  private var isFolder = false
+
+  var palette: FolderPalette? {
+    didSet {
+      updateColors()
+    }
+  }
+
+  override var backgroundStyle: NSView.BackgroundStyle {
+    didSet {
+      updateColors()
+    }
+  }
 
   init() {
     super.init(frame: .zero)
@@ -686,11 +749,35 @@ private final class FolderSidebarCell: NSTableCellView {
     textField?.isSelectable = false
     imageView?.image = NSImage(systemSymbolName: isFolder ? "folder" : "doc.text", accessibilityDescription: nil)
     toolTip = name
+    self.isFolder = isFolder
+    updateColors()
+  }
+
+  private func updateColors() {
+    guard let palette else {
+      return
+    }
+
+    let isSelected = backgroundStyle == .emphasized
+    let textColor = isSelected ? palette.selectionTextColor : palette.textColor
+    textField?.textColor = textColor
+    imageView?.contentTintColor = isSelected ? textColor : (isFolder ? palette.folderIconColor : textColor)
   }
 }
 
-private final class FolderSidebarHeaderCell: NSTableCellView {
+private final class FolderSidebarHeaderCell: NSTableCellView, FolderSidebarPaletteCell {
   static let identifier = NSUserInterfaceItemIdentifier("FolderSidebarHeaderCell")
+
+  var palette: FolderPalette? {
+    didSet {
+      titleField.textColor = palette?.secondaryTextColor ?? .secondaryLabelColor
+      detailField.textColor = titleField.textColor
+    }
+  }
+
+  /// Not the cell's `textField`: source lists restyle that label in group rows in a lighter gray,
+  /// which would undercut the theme's contrast.
+  private let titleField = NSTextField(labelWithString: "")
 
   private let detailField = NSTextField(labelWithString: "")
 
@@ -698,7 +785,7 @@ private final class FolderSidebarHeaderCell: NSTableCellView {
     super.init(frame: .zero)
     identifier = Self.identifier
 
-    let title = NSTextField(labelWithString: "")
+    let title = titleField
     title.lineBreakMode = .byTruncatingMiddle
     title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     title.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
@@ -713,8 +800,6 @@ private final class FolderSidebarHeaderCell: NSTableCellView {
       subview.translatesAutoresizingMaskIntoConstraints = false
       addSubview(subview)
     }
-
-    textField = title
 
     NSLayoutConstraint.activate([
       title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
@@ -731,7 +816,8 @@ private final class FolderSidebarHeaderCell: NSTableCellView {
   }
 
   func configure(title: String, detail: String) {
-    textField?.stringValue = title
+    titleField.stringValue = title
     detailField.stringValue = detail
+    setAccessibilityLabel(title)
   }
 }

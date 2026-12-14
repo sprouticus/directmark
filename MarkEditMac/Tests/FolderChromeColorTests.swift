@@ -1,0 +1,126 @@
+//
+//  FolderChromeColorTests.swift
+//
+//  Created by Lesley Yarbrough on 12/14/26.
+//
+
+import AppKit
+import XCTest
+@testable import MarkEdit
+
+/// The colors actually set on a folder window's views, for every theme, and their contrast.
+@MainActor
+final class FolderChromeColorTests: XCTestCase {
+  private var root: URL?
+  private var controller: FolderWindowController?
+
+  override func setUp() async throws {
+    try await super.setUp()
+    let folder = try FolderTestSupport.makeFolder("FolderChromeColorTests", files: ["alpha.md", "notes/beta.md"])
+    root = folder
+
+    let controller = FolderWindowController.open(folder: folder)
+    self.controller = controller
+    await controller.session.reload()
+    controller.sidebarController.syncWithSession()
+  }
+
+  override func tearDown() async throws {
+    if let controller {
+      _ = await controller.host.closeAll()
+      controller.window?.close()
+    }
+
+    if let root {
+      try? FileManager.default.removeItem(at: root)
+    }
+
+    controller = nil
+    root = nil
+    try await super.tearDown()
+  }
+
+  func testEveryThemeIsAppliedToTheViewsAndReadable() throws {
+    let controller = try XCTUnwrap(controller)
+    let sidebar = controller.sidebarController
+    let outline = sidebar.outlineView
+
+    for theme in AppTheme.allCases {
+      let name = "\(theme.displayName) \(theme.isDark ? "Dark" : "Light")"
+      controller.applyTheme(theme)
+      let palette = FolderPalette(theme: theme)
+      XCTAssertEqual(controller.palette, palette, name)
+
+      let sidebarColor = try XCTUnwrap((sidebar.view as? FolderSolidBackgroundView)?.color, name)
+      let chromeColor = try XCTUnwrap(controller.window?.backgroundColor, name)
+      let fieldColor = try XCTUnwrap(sidebar.filterContainer.fillColor, name)
+      let placeholderColor = try XCTUnwrap(
+        sidebar.filterField.placeholderAttributedString?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor, name
+      )
+
+      assertReadable(sidebar.filterField.textColor, on: fieldColor, "\(name): filter text")
+      assertReadable(placeholderColor, on: fieldColor, "\(name): filter placeholder")
+      assertSame(chromeColor, palette.chromeColor, "\(name): title-bar strip")
+      assertSame(sidebarColor, palette.sidebarColor, "\(name): sidebar")
+
+      // Rows: file names on the sidebar, and on the selected row
+      sidebar.syncWithSession()
+      for row in 0..<outline.numberOfRows {
+        guard let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: true) as? NSTableCellView, let text = cell.textField else {
+          continue
+        }
+
+        let isSelected = outline.isRowSelected(row)
+        assertReadable(text.textColor, on: isSelected ? palette.selectionColor : sidebarColor, "\(name): row \(row)")
+      }
+
+      XCTAssertEqual(sidebar.statusView.rootView.palette, palette, "\(name): sidebar empty states")
+      XCTAssertEqual(controller.contentController.placeholder.rootView.palette, palette, "\(name): No File Open")
+    }
+  }
+
+  func testSelectedRowUsesTheAccentAndItsText() async throws {
+    let controller = try XCTUnwrap(controller)
+    let root = try XCTUnwrap(root)
+    controller.applyTheme(.SolarizedLight)
+    controller.openFile(root.appending(path: "alpha.md"), focusEditor: true)
+    await FolderTestSupport.wait { controller.session.currentFile != nil }
+    controller.sidebarController.syncWithSession()
+
+    let outline = controller.sidebarController.outlineView
+    let row = try XCTUnwrap(controller.sidebarController.row(for: root.appending(path: "alpha.md")))
+    XCTAssertTrue(outline.isRowSelected(row))
+
+    // The editor has the focus, and the row still shows the accent
+    let rowView = try XCTUnwrap(outline.rowView(atRow: row, makeIfNecessary: true) as? FolderSidebarRowView)
+    XCTAssertEqual(rowView.palette, FolderPalette(theme: .SolarizedLight))
+    XCTAssertTrue(rowView.isEmphasized)
+    let cell = try XCTUnwrap(outline.view(atColumn: 0, row: row, makeIfNecessary: true) as? NSTableCellView)
+    assertSame(try XCTUnwrap(cell.textField?.textColor), FolderPalette(theme: .SolarizedLight).selectionTextColor, "selected row text")
+  }
+}
+
+// MARK: - Private
+
+private extension FolderChromeColorTests {
+  func rgb(_ color: NSColor) -> FolderPalette.RGB? {
+    guard let srgb = color.usingColorSpace(.sRGB) else {
+      return nil
+    }
+
+    return .init(red: srgb.redComponent * 255, green: srgb.greenComponent * 255, blue: srgb.blueComponent * 255)
+  }
+
+  func assertReadable(_ foreground: NSColor?, on background: NSColor, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+    guard let foreground, let fore = rgb(foreground), let back = rgb(background) else {
+      return XCTFail("\(message): no color", file: file, line: line)
+    }
+
+    let contrast = fore.contrast(with: back)
+    XCTAssertGreaterThanOrEqual(contrast, FolderPalette.minimumTextContrast, "\(message): \(String(format: "%.2f", contrast))", file: file, line: line)
+  }
+
+  func assertSame(_ color: NSColor, _ expected: NSColor, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertEqual(rgb(color)?.description, rgb(expected)?.description, message, file: file, line: line)
+  }
+}

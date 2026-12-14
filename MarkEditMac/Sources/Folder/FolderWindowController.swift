@@ -32,7 +32,7 @@ final class FolderWindowController: NSWindowController {
 
   private static let toolbarIdentifier = NSToolbar.Identifier("FolderWindowToolbar")
 
-  private let contentController = FolderContentViewController()
+  private(set) var contentController = FolderContentViewController()
   private var watcher: FolderWatcher?
   let quickOpenPanel = FolderQuickOpen()
 
@@ -43,6 +43,15 @@ final class FolderWindowController: NSWindowController {
   var alertResponder: ((NSAlert) -> NSApplication.ModalResponse)?
   private(set) lazy var sidebarController = FolderSidebarViewController(session: session)
   private var needsUpdateFocus = false
+
+  /// The chrome colors for the current theme.
+  private(set) var palette = FolderPalette.current
+  private let splitView: FolderSplitView = {
+    let splitView = FolderSplitView()
+    splitView.isVertical = true
+    splitView.dividerStyle = .thin
+    return splitView
+  }()
 
   /// Shows the Open dialog for choosing a folder, then opens it.
   static func chooseFolder() async {
@@ -127,7 +136,25 @@ final class FolderWindowController: NSWindowController {
     toolbar.allowsUserCustomization = false
     window.toolbar = toolbar
 
+    applyTheme(.current, force: true)
     updateTitle()
+  }
+
+  /// Paints the sidebar, title-bar strip, status bar and borders in `theme`'s colors.
+  func applyTheme(_ theme: AppTheme, force: Bool = false) {
+    let palette = FolderPalette(theme: theme)
+    window?.appearance = theme.resolvedAppearance
+    window?.backgroundColor = palette.chromeColor
+
+    guard force || palette != self.palette else {
+      return
+    }
+
+    self.palette = palette
+    sidebarController.palette = palette
+    contentController.palette = palette
+    splitView.dividerColorOverride = palette.borderColor
+    splitView.needsDisplay = true
   }
 
   @available(*, unavailable)
@@ -230,6 +257,22 @@ extension FolderWindowController {
   /// Every editor folder windows hold, on screen or not, so theme and setting changes reach them.
   static var allEditors: [EditorViewController] {
     openControllers.flatMap(\.host.editors)
+  }
+
+  /// The title-bar strip color for an editor in `window`, or nil if it isn't a folder window.
+  /// Editors paint the strip behind the toolbar; in a folder window it takes the folder palette's color.
+  static func chromeColor(in window: NSWindow?, theme: AppTheme) -> NSColor? {
+    guard window is FolderWindow, let controller = (openControllers.first { $0.window === window }) else {
+      return nil
+    }
+
+    controller.applyTheme(theme)
+    return controller.palette.chromeColor
+  }
+
+  /// Repaints every folder window after the theme or the light/dark appearance changes.
+  static func themeDidChange(_ theme: AppTheme) {
+    openControllers.forEach { $0.applyTheme(theme) }
   }
 
   /// The editor on screen in `window`, if it's a folder window.
@@ -453,11 +496,21 @@ private extension FolderWindowController {
     contentItem.minimumThickness = 300
 
     let splitController = NSSplitViewController()
+    splitController.splitView = splitView
     splitController.splitView.autosaveName = nil // A remembered width is milestone 5
     splitController.addSplitViewItem(sidebarItem)
     splitController.addSplitViewItem(contentItem)
     splitController.view.frame.size = Layout.windowSize
 
     return splitController
+  }
+}
+
+/// The folder window's split view, with its divider in the theme's border color.
+private final class FolderSplitView: NSSplitView {
+  var dividerColorOverride: NSColor?
+
+  override var dividerColor: NSColor {
+    dividerColorOverride ?? super.dividerColor
   }
 }

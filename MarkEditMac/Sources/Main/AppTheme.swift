@@ -100,6 +100,8 @@ struct AppTheme {
     EditorPreloader.shared.viewControllers().forEach {
       $0.setTheme(self, animated: animateChanges)
     }
+
+    FolderWindowController.themeDidChange(self) // FOLDERS: Folder window chrome, including windows with no file open
   }
 }
 

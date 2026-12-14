@@ -17,35 +17,25 @@ struct FolderSidebarStatusView: View {
   }
 
   let status: Status
+  var palette: FolderPalette?
 
   var body: some View {
     switch status {
     case .loading:
-      FolderLoadingView()
+      FolderLoadingView(palette: palette)
     case .failed(let message):
-      ContentUnavailableView {
-        Label(FolderStrings.cannotOpenTitle, systemImage: "exclamationmark.triangle")
-      } description: {
-        Text(message)
-      }
+      FolderEmptyStateView(symbol: "exclamationmark.triangle", title: FolderStrings.cannotOpenTitle, message: message, palette: palette)
     case .noFiles:
-      ContentUnavailableView {
-        Label(FolderStrings.noFilesTitle, systemImage: "doc.text")
-      } description: {
-        Text(FolderStrings.noFilesMessage)
-      }
+      FolderEmptyStateView(symbol: "doc.text", title: FolderStrings.noFilesTitle, message: FolderStrings.noFilesMessage, palette: palette)
     case .noMatches:
-      ContentUnavailableView {
-        Label(FolderStrings.noMatchesTitle, systemImage: "magnifyingglass")
-      } description: {
-        Text(FolderStrings.noMatchesMessage)
-      }
+      FolderEmptyStateView(symbol: "magnifyingglass", title: FolderStrings.noMatchesTitle, message: FolderStrings.noMatchesMessage, palette: palette)
     }
   }
 }
 
 /// Shows a spinner only if scanning takes long enough to notice, so fast scans don't flicker.
 private struct FolderLoadingView: View {
+  let palette: FolderPalette?
   @State private var isVisible = false
 
   var body: some View {
@@ -54,7 +44,7 @@ private struct FolderLoadingView: View {
         ProgressView()
           .controlSize(.small)
         Text(FolderStrings.loading)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(palette.map { Color(nsColor: $0.secondaryTextColor) } ?? .secondary)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)

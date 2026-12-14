@@ -18,8 +18,17 @@ import SwiftUI
 final class FolderContentViewController: NSViewController {
   private(set) var editor: EditorViewController?
 
-  private let placeholder = NSHostingView(rootView: FolderPlaceholderView())
+  let placeholder = NSHostingView(rootView: FolderPlaceholderView())
   private let inputCover = FolderInputCover()
+
+  /// The title-bar strip behind the toolbar while no file is open. An editor draws its own.
+  private let titlebarStrip = FolderSolidBackgroundView()
+
+  var palette: FolderPalette = .current {
+    didSet {
+      applyPalette()
+    }
+  }
 
   var isBlockingInput: Bool {
     inputCover.superview != nil
@@ -44,7 +53,27 @@ final class FolderContentViewController: NSViewController {
     placeholder.frame = container.bounds
     placeholder.autoresizingMask = [.width, .height]
     container.addSubview(placeholder)
+
+    titlebarStrip.translatesAutoresizingMaskIntoConstraints = false
+    container.addSubview(titlebarStrip)
+    NSLayoutConstraint.activate([
+      titlebarStrip.topAnchor.constraint(equalTo: container.topAnchor),
+      titlebarStrip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      titlebarStrip.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      titlebarStrip.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+    ])
+
     view = container
+    applyPalette()
+  }
+
+  private func applyPalette() {
+    guard isViewLoaded else {
+      return
+    }
+
+    placeholder.rootView = FolderPlaceholderView(palette: palette)
+    titlebarStrip.color = palette.chromeColor
   }
 
   /// Puts `editor` on screen in place of the current one, or the empty state for nil.
@@ -60,6 +89,7 @@ final class FolderContentViewController: NSViewController {
 
     self.editor = editor
     placeholder.isHidden = editor != nil
+    titlebarStrip.isHidden = editor != nil
 
     guard let editor else {
       return
