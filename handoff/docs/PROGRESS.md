@@ -4,7 +4,7 @@ Claude Code updates this file at the end of each session: tick finished items, n
 
 ## Milestones
 
-- [ ] **1. Fork and build** — own bundle ID and name, update check off, app runs beside real MarkEdit _(built and tested; waiting for the owner to try it)_
+- [x] **1. Fork and build** — own bundle ID and name, update check off, app runs beside real MarkEdit
 - [ ] **2. Read-only sidebar** — Open Folder, sidebar tree, files open in normal windows
 - [ ] **3. Edit in one window** — document swap, save before switching, ⌘[ / ⌘] history
 - [ ] **4. Find and manage files** — filter, ⌘P Quick Open, folder watching, right-click menu
@@ -23,3 +23,4 @@ Claude Code updates this file at the end of each session: tick finished items, n
 | 2026-12-13 | 1 | Display name "MarkEdit Folders" from `Local.xcconfig` (bundle ID `com.sprouticus.markedit-folders`, version 0.1.0). App update checks turned off in `AppUpdater.swift`, including Check for Updates…. App builds with Xcode 27.2; MarkEditMacTests pass apart from the flaky tests above. |
 | 2026-12-13 | 1 | Renamed the app to DirectMark (`com.sprouticus.directmark`). The Dock had kept showing "MarkEdit" because macOS ignores an unlocalized `CFBundleDisplayName` and uses the file name, which was still `MarkEdit.app`. `APP_PRODUCT_NAME` in `Local.xcconfig` now names the app, display name and executable; the Swift module stays `MarkEdit`. Repo now lives at `~/Development/directmark`. |
 | 2026-12-13 | 1 | `Local.xcconfig` is now tracked in git (its `.gitignore` line removed, marked `FOLDERS:`), so any Mac that clones the fork builds DirectMark with `com.sprouticus.directmark`. Deleted the stale build folder from the repo's old `~/Developer/directmark` location. |
+| 2026-12-13 | 1 | Owner tried the app and signed off. Milestone 1 done. |
