@@ -117,7 +117,7 @@
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/MarkEdit.app", "id": "870A51A2294700DE0095C7EB", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/DirectMark.app", "id": "870A51A2294700DE0095C7EB", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/MarkEditMacTests.xctest", "id": "87C600000000000000000004", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/QuickLookExtension.appex", "id": "872924002951525C007156B1", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "MarkEditMac/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
         { "path": "<PRODUCTS>/UpdateInstaller.xpc", "id": "87DA0000000000000000E000", "type": "wrapper.xpc-service", "index": false, "target-membership": [ { "build-phase": "MarkEditMac/copy/Embed XPC Services", "header-preservation": "remove-on-copy" } ] },
@@ -130,7 +130,7 @@
     {
       "name": "MarkEditMac",
       "id": "870A51A1294700DE0095C7EB",
-      "product": "Products/MarkEdit.app",
+      "product": "Products/DirectMark.app",
       "product-type": "application",
       "last-swift-migration": "14.1",
       "specialized-configurations": [
