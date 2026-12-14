@@ -119,13 +119,19 @@ extension FolderWindowState {
   }
 
   /// The saved folder as it is now: found through the bookmark (which follows renames and moves on
-  /// the same disk), else at the saved path. Nil when the folder is gone or its disk isn't connected.
+  /// the same disk), else at the saved path. Nil when the folder is gone, in the Trash, or its disk isn't connected.
   func resolveFolder(fileExists: (URL) -> Bool = FolderPaths.fileExists) -> (url: URL, isSecurityScoped: Bool)? {
     if let folderBookmark {
-      for options: URL.BookmarkResolutionOptions in [[.withSecurityScope, .withoutUI, .withoutMounting], [.withoutUI, .withoutMounting]] {
+      bookmarkLoop: for options: URL.BookmarkResolutionOptions in [[.withSecurityScope, .withoutUI, .withoutMounting], [.withoutUI, .withoutMounting]] {
         var isStale = false
         if let url = try? URL(resolvingBookmarkData: folderBookmark, options: options, relativeTo: nil, bookmarkDataIsStale: &isStale),
            fileExists(url) {
+          // A bookmark follows a folder into the Trash; a trashed folder counts as gone,
+          // so only a folder at the saved path (such as a new one with the same name) reopens
+          guard !FolderPaths.isInTrash(url) else {
+            break bookmarkLoop
+          }
+
           return (FolderPaths.normalized(url), options.contains(.withSecurityScope))
         }
       }

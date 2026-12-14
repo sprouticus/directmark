@@ -52,6 +52,28 @@ final class FolderWindowStateFolderTests: XCTestCase {
     XCTAssertNil(state.resolveFolder())
   }
 
+  func testAFolderMovedToTheTrashResolvesToNothing() throws {
+    let parent = try XCTUnwrap(parent)
+    let folder = parent.appending(path: "Trashed \(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let state = FolderWindowState(folderBookmark: FolderWindowState.makeBookmark(for: folder), folderPath: folder.path(percentEncoded: false))
+
+    var trashed: NSURL?
+    try FileManager.default.trashItem(at: folder, resultingItemURL: &trashed)
+    let trashedURL = try XCTUnwrap(trashed as URL?)
+    defer { try? FileManager.default.removeItem(at: trashedURL) }
+
+    XCTAssertTrue(FolderPaths.isInTrash(trashedURL), trashedURL.path(percentEncoded: false))
+    XCTAssertNil(state.resolveFolder(), "The bookmark finds it in the Trash, which counts as gone")
+  }
+
+  func testTrashPaths() {
+    XCTAssertTrue(FolderPaths.isInTrash(URL(filePath: "/Users/someone/.Trash/Journal")))
+    XCTAssertTrue(FolderPaths.isInTrash(URL(filePath: "/Volumes/Drive/.Trashes/501/Journal")))
+    XCTAssertFalse(FolderPaths.isInTrash(URL(filePath: "/Users/someone/Trash notes")))
+    XCTAssertFalse(FolderPaths.isInTrash(URL(filePath: "/Users/someone/Development/notes")))
+  }
+
   func testWithoutABookmarkTheSavedPathIsUsed() throws {
     let parent = try XCTUnwrap(parent)
     let state = FolderWindowState(folderPath: parent.path(percentEncoded: false))

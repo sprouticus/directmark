@@ -99,6 +99,35 @@ final class FolderRestorationTests: XCTestCase {
     XCTAssertFalse(FolderWindowController.openControllers.contains { $0.session.rootURL == FolderPaths.normalized(root) })
   }
 
+  func testAWindowWhoseFolderIsInTheTrashIsNotReopened() async throws {
+    let root = try XCTUnwrap(root)
+    let other = try FolderTestSupport.makeFolder("FolderRestorationTestsKept", files: ["kept.md"])
+    defer { try? FileManager.default.removeItem(at: other) }
+
+    let controller = try await openWindow(root)
+    let otherController = try await openWindow(other)
+    let coder = try encodeState(of: controller)
+    let otherCoder = try encodeState(of: otherController)
+    try await close(controller)
+    try await close(otherController)
+
+    var trashed: NSURL?
+    try FileManager.default.trashItem(at: root, resultingItemURL: &trashed)
+    let trashedURL = try XCTUnwrap(trashed as URL?)
+    defer { try? FileManager.default.removeItem(at: trashedURL) }
+    self.root = nil
+
+    let window = await restoreWindow(from: coder)
+    XCTAssertNil(window, "Not reopened on the folder in the Trash")
+    XCTAssertFalse(FolderWindowController.openControllers.contains { FolderPaths.isInTrash($0.session.rootURL) })
+
+    // Other windows restore as usual
+    let otherWindow = try await XCTUnwrapAsync(await restoreWindow(from: otherCoder))
+    let restored = try XCTUnwrap(FolderWindowController.openControllers.first { $0.window === otherWindow })
+    controllers.append(restored)
+    XCTAssertEqual(FolderPaths.comparablePath(restored.session.rootURL), FolderPaths.comparablePath(other))
+  }
+
   func testAFolderRenamedWhileClosedReopensAtItsNewPlaceWithoutTheDeletedFile() async throws {
     let root = try XCTUnwrap(root)
     let controller = try await openWindow(root)

@@ -587,6 +587,21 @@ enum FolderPaths {
     return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
   }
 
+  /// True when `url` is in a Trash: the home folder's (`.Trash`), another disk's (`.Trashes`),
+  /// or the one the system names for that disk.
+  static func isInTrash(_ url: URL) -> Bool {
+    let components = normalized(url).pathComponents
+    if components.contains(".Trash") || components.contains(".Trashes") {
+      return true
+    }
+
+    guard let trash = try? FileManager.default.url(for: .trashDirectory, in: .userDomainMask, appropriateFor: url, create: false) else {
+      return false
+    }
+
+    return isWithin(url, folder: trash)
+  }
+
   /// True when `url` is `folder` or inside it.
   static func isWithin(_ url: URL, folder: URL) -> Bool {
     let path = comparablePath(url)
