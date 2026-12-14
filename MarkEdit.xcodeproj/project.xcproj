@@ -259,7 +259,7 @@
         "ENABLE_HARDENED_RUNTIME": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "MarkEditMac/Info.plist",
-        "INFOPLIST_KEY_CFBundleDisplayName": "MarkEdit",
+        "INFOPLIST_KEY_CFBundleDisplayName": "$(inherited)",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.productivity",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
         "INFOPLIST_KEY_NSMainStoryboardFile": "Main",

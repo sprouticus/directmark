@@ -15,6 +15,7 @@ enum AppUpdater {
     static let defaultOSVer = "1.0.0"
     static let endpoint = "https://api.github.com/repos/MarkEdit-app/MarkEdit/releases/latest"
     static let minimumDownloadDuration: TimeInterval = 2.5
+    static let forkDisablesUpdates = true // FOLDERS: see checkForUpdates
     static let decoder = {
       let decoder = JSONDecoder()
       decoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -23,6 +24,17 @@ enum AppUpdater {
   }
 
   static func checkForUpdates(explicitly: Bool) async {
+    // FOLDERS: The fork never checks for updates; an upstream release would replace it with MarkEdit.
+    guard !Constants.forkDisablesUpdates else {
+      if explicitly {
+        let alert = NSAlert()
+        alert.messageText = "Update checks are turned off in this fork."
+        alert.runModal()
+      }
+
+      return Logger.log(.info, "App update checks are disabled in this fork")
+    }
+
     guard explicitly || automatically else {
       return Logger.log(.info, "App update checks have been skipped")
     }
