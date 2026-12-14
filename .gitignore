@@ -3,7 +3,7 @@
 
 ## User settings
 xcuserdata/
-Local.xcconfig
+# FOLDERS: Local.xcconfig is tracked in this fork so every Mac builds DirectMark (own name and bundle ID).
 *.local.entitlements
 
 ## Local release tools and build output
