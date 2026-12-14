@@ -97,7 +97,7 @@ extension AppDelegate {
     }
   }
 
-  /// Adds a Go menu before the Window menu, with Back (⌃⌘[) and Forward (⌃⌘]) for folder windows.
+  /// Adds a Go menu before the Window menu, with Back (⌃⌘[) and Forward (⌃⌘]) for folder windows, and Quick Open (⌘P).
   ///
   /// ⌘[ and ⌘] are Indent Less and Indent More, ⌥⌘[ and ⌥⌘] fold and unfold in the editor,
   /// and ⌃⌘← and ⌃⌘→ go back and forward inside one file. The items go to the key folder window
@@ -110,6 +110,12 @@ extension AppDelegate {
     let menu = NSMenu(title: FolderStrings.goMenuTitle)
     menu.addItem(goItem(FolderStrings.backMenuTitle, action: #selector(FolderWindowController.goBackInFolder(_:)), key: "["))
     menu.addItem(goItem(FolderStrings.forwardMenuTitle, action: #selector(FolderWindowController.goForwardInFolder(_:)), key: "]"))
+    menu.addItem(.separator())
+
+    // ⌘P: Quick Open in a folder window, which answers first in the responder chain; MarkEdit's Quick Search elsewhere
+    let quickOpen = NSMenuItem(title: FolderStrings.quickOpenMenuTitle, action: #selector(quickOpen(_:)), keyEquivalent: "p")
+    quickOpen.keyEquivalentModifierMask = [.command]
+    menu.addItem(quickOpen)
 
     let item = NSMenuItem(title: FolderStrings.goMenuTitle, action: nil, keyEquivalent: "")
     item.identifier = Self.goMenuIdentifier
@@ -117,6 +123,11 @@ extension AppDelegate {
 
     let windowIndex = mainMenu.items.firstIndex { $0.submenu != nil && $0.submenu === NSApp.windowsMenu }
     mainMenu.insertItem(item, at: windowIndex ?? mainMenu.items.count)
+  }
+
+  /// ⌘P outside folder windows opens MarkEdit's Quick Search. Folder windows handle ⌘P themselves.
+  @objc func quickOpen(_ sender: Any?) {
+    quickSearch(sender)
   }
 
   @objc func openFolder(_ sender: Any?) {

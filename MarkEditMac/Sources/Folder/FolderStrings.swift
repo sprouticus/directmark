@@ -44,6 +44,9 @@ enum FolderStrings {
   static let cancelButton = "Cancel"
   static let trashButton = "Move to Trash"
 
+  static let quickOpenMenuTitle = "Quick Open…"
+  static let quickOpenHelp = "Open a file from this folder by typing part of its name"
+
   static let goMenuTitle = "Go"
   static let backMenuTitle = "Back"
   static let forwardMenuTitle = "Forward"
@@ -54,6 +57,10 @@ enum FolderStrings {
 
   static func movedSubtitle(to folderName: String) -> String {
     "Moved to \(folderName)"
+  }
+
+  static func quickOpenPlaceholder(_ folderName: String) -> String {
+    "Open a file in \(folderName)"
   }
 
   static func trashFolderTitle(_ name: String) -> String {

@@ -34,6 +34,7 @@ final class FolderWindowController: NSWindowController {
 
   private let contentController = FolderContentViewController()
   private var watcher: FolderWatcher?
+  let quickOpenPanel = FolderQuickOpen()
 
   /// A file just made from the right-click menu, which opens once its name is set.
   var pendingNewFile: URL?
@@ -170,6 +171,20 @@ final class FolderWindowController: NSWindowController {
     await session.reload()
     await host.reconcile()
     updateTitle()
+  }
+
+  /// ⌘P: a panel for opening any file in the folder by typing part of its name.
+  @objc func quickOpen(_ sender: Any?) {
+    guard let window else {
+      return
+    }
+
+    // Recently opened files first, newest first
+    let recent = host.history.backList.reversed() + [host.current?.url].compactMap { $0 }
+    quickOpenPanel.present(session: session, recent: Array(recent), over: window) { [weak self] url in
+      self?.window?.makeKeyAndOrderFront(nil)
+      self?.openFile(url, focusEditor: true)
+    }
   }
 
   @objc func focusSidebarFilter(_ sender: Any?) {
@@ -342,6 +357,8 @@ extension FolderWindowController: NSMenuItemValidation {
       return host.history.forwardTarget(exists: FolderPaths.fileExists) != nil
     case #selector(focusSidebarFilter(_:)):
       return true
+    case #selector(quickOpen(_:)):
+      return !session.allFiles.isEmpty
     default:
       return true
     }

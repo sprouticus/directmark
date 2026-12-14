@@ -65,7 +65,7 @@ final class FolderShortcutTests: XCTestCase {
     let items = try menuItems().filter { !$0.keyEquivalent.isEmpty }
     let counts = items.reduce(into: [Shortcut: Int]()) { $0[Shortcut(of: $1), default: 0] += 1 }
 
-    XCTAssertNil(counts[Shortcut("p", [.command])], "⌘P is free for Quick Open")
+    XCTAssertEqual(counts[Shortcut("p", [.command])], 1, "Only Quick Open uses ⌘P")
     XCTAssertEqual(counts[Shortcut("s", [.control, .command])], 1, "Only Show Sidebar uses ⌃⌘S")
     XCTAssertEqual(counts[Shortcut("j", [.option, .command])], 1, "Only Filter Files uses ⌥⌘J")
     XCTAssertEqual(counts[Shortcut("p", [.option, .command])], 1, "Only Print uses ⌥⌘P")
