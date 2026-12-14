@@ -25,9 +25,6 @@ final class FolderWindowController: NSWindowController {
   private enum Layout {
     static let windowSize = CGSize(width: 1100, height: 720)
     static let minimumWindowSize = CGSize(width: 600, height: 400)
-    static let sidebarWidth: Double = 248
-    static let minimumSidebarWidth: Double = 180
-    static let maximumSidebarWidth: Double = 420
   }
 
   private static let toolbarIdentifier = NSToolbar.Identifier("FolderWindowToolbar")
@@ -220,6 +217,39 @@ final class FolderWindowController: NSWindowController {
     }
 
     sidebarController.focusFilter()
+  }
+
+  /// The sidebar's width, whether or not it's showing.
+  var sidebarWidth: Double {
+    get {
+      sidebarController.view.frame.width
+    }
+    set {
+      let width = FolderPreferences.clampedSidebarWidth(newValue)
+      if let item = splitViewController?.splitViewItems.first, item.isCollapsed {
+        sidebarController.view.frame.size.width = width
+      } else {
+        splitView.setPosition(width, ofDividerAt: 0)
+      }
+    }
+  }
+
+  var isSidebarCollapsed: Bool {
+    get {
+      splitViewController?.splitViewItems.first?.isCollapsed ?? false
+    }
+    set {
+      splitViewController?.splitViewItems.first?.isCollapsed = newValue
+    }
+  }
+
+  /// A width the user dragged becomes the default for new windows; window resizes don't change it.
+  func sidebarDidResize(byUser: Bool) {
+    guard byUser, !isSidebarCollapsed else {
+      return
+    }
+
+    FolderPreferences.sidebarWidth = sidebarWidth
   }
 
   @objc func goBackInFolder(_ sender: Any?) {
@@ -485,19 +515,22 @@ private extension FolderWindowController {
 
   func makeSplitViewController() -> NSSplitViewController {
     sidebarController.delegate = self
-    sidebarController.view.frame.size.width = Layout.sidebarWidth
+    sidebarController.view.frame.size.width = FolderPreferences.sidebarWidth
 
     let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebarController)
-    sidebarItem.minimumThickness = Layout.minimumSidebarWidth
-    sidebarItem.maximumThickness = Layout.maximumSidebarWidth
+    sidebarItem.minimumThickness = FolderPreferences.minimumSidebarWidth
+    sidebarItem.maximumThickness = FolderPreferences.maximumSidebarWidth
     sidebarItem.canCollapse = true
 
     let contentItem = NSSplitViewItem(viewController: contentController)
     contentItem.minimumThickness = 300
 
-    let splitController = NSSplitViewController()
+    let splitController = FolderSplitViewController()
     splitController.splitView = splitView
-    splitController.splitView.autosaveName = nil // A remembered width is milestone 5
+    splitController.splitView.autosaveName = nil // Each window keeps its own width; see FolderPreferences
+    splitController.onResize = { [weak self] byUser in
+      self?.sidebarDidResize(byUser: byUser)
+    }
     splitController.addSplitViewItem(sidebarItem)
     splitController.addSplitViewItem(contentItem)
     splitController.view.frame.size = Layout.windowSize
@@ -512,5 +545,17 @@ private final class FolderSplitView: NSSplitView {
 
   override var dividerColor: NSColor {
     dividerColorOverride ?? super.dividerColor
+  }
+}
+
+/// Reports sidebar resizes, telling divider drags apart from window resizes.
+private final class FolderSplitViewController: NSSplitViewController {
+  var onResize: ((_ byUser: Bool) -> Void)?
+
+  override func splitViewDidResizeSubviews(_ notification: Notification) {
+    super.splitViewDidResizeSubviews(notification)
+
+    let isDividerDrag = NSApp.currentEvent?.type == .leftMouseDragged && view.window?.inLiveResize == false
+    onResize?(isDividerDrag)
   }
 }
