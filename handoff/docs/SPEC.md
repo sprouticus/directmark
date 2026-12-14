@@ -35,9 +35,9 @@ The window has three parts: a sidebar, the MarkEdit editor and a status bar. The
 | Sidebar toggle | A toolbar button and ⌃⌘S hide or show the sidebar. |
 | Right-click menu | New File, New Folder, Rename, Reveal in Finder, Move to Trash. |
 | Title and status | The title shows the file name and its path in the folder. The status bar shows save state and word count. |
-| Restore | Reopening the app restores each folder window, its expanded folders and the last open file. |
+| Restore | When MarkEdit's Window Restoration setting is on, reopening the app restores each folder window as it was: folder, open folders, open file and its scroll position, Back/Forward history, sidebar width and visibility, and the view mode. |
 
-Opening a single file still works as it does today, in a normal MarkEdit window. The mockup's Edit / Split / Preview switch is a later milestone.
+Opening a single file still works as it does today, in a normal MarkEdit window. View modes (Source, Side-by-Side, Overlay, Mixed) come from MarkEdit's "Markdown View Modes" extension, whose own toolbar button appears in folder windows when it's installed.
 
 ### Appearance and themes
 
@@ -157,7 +157,7 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Window tabs in folder windows? | Still disallowed. |
 | Quick Open shortcut? | ⌘P, in every window. Print moves to ⌥⌘P; Page Setup stays ⇧⌘P. Changed in code at launch (`FolderMenu.swift`), not in Main.storyboard. |
 | Toggle Sidebar shortcut? | ⌃⌘S, in every window. Format › Strikethrough moves to ⇧⌘X, and its toolbar tooltip says so (`// FOLDERS:` in `EditorToolbarItems.swift`). |
-| Folders when a window opens? | Collapsed, with no count badges for now (the mockup shows them). |
+| Folders when a window opens? | Collapsed. |
 | Dragging a folder onto the Dock icon? | Deferred to milestone 4. |
 | New folders, which have no markdown files yet? | A folder made in the window stays visible until the window closes or the folder is deleted. Other folders with no markdown files stay hidden. |
 | Confirm Move to Trash? | Files: no, as in Finder, since the Trash can be emptied back. Folders: yes when the folder holds anything, hidden files such as .DS_Store included, because the sidebar hides non-markdown files; a folder with nothing at all in it goes without asking. Title "Move "<name>" to the Trash?", body "It contains N items, including M that aren't shown in the sidebar." (N counts hidden items; second half dropped when M is 0), buttons Cancel / Move to Trash. Prompts use curly quotes, as macOS does. |
@@ -170,6 +170,19 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Shortcut to the filter field? | ⌥⌘J, as in Xcode. |
 | A held file renamed, moved or deleted by another app? | Renamed or moved within the folder: stays open with its undo, and the title follows. Moved out of the folder or to the Trash: the file on screen stays, with a subtitle saying where it went, and closes when you switch away; held files not on screen are saved and closed. Deleted outright: the text stays in the editor and ⌘S writes it back. |
 | Quick Open's matching? | MarkEdit's Quick Search panel, with a small matcher in `Folder/` over the files the sidebar found. MarkEdit's own matcher is private to its module. |
+| When do folder windows come back after quitting? (M5) | They follow MarkEdit's Window Restoration setting ("keep windows when quitting"), like every other window, so the app behaves one way. |
+| A restored window's folder is gone at launch? (M5) | That window isn't reopened; other windows are unaffected. A folder renamed or moved on the same disk is found through its bookmark and reopens at its new place. A missing open file shows "No File Open"; missing history entries and open folders are dropped. A window with nothing to show is clutter. |
+| Sidebar, title-bar strip and filter field colors? (M5) | Solid colors worked out from the theme's `colorPattern`, as in the mockup, replacing the see-through system sidebar, so the whole window matches the editor. |
+| Selected row when the sidebar isn't focused? (M5) | Always the accent fill. A click moves focus to the editor, so the unfocused look is the usual one, and a pale Finder-style tint can't pass 4.5:1 in every theme. |
+| Secondary text in Solarized Light? (M5) | The same color as body text; size alone sets it apart. Body text only reaches 4.59:1 on that sidebar, and even a 3% sidebar would need secondary text 97% of the way to body text. |
+| Contrast rule exceptions? (M5) | One: the window subtitle (about 3.9:1 in light themes), because macOS draws it and replacing it would lose the standard title, proxy icon and ⌘-click path menu. All other text is 4.5:1 or better in every theme, checked by a unit test. |
+| Status bar? (M5) | Across the bottom of the editor pane, in the title-bar strip color: save state ("Saved" / "Edited"), word and line count, and MarkEdit's line-and-column label moved into it; theme and mode on the right. Words are counted as MarkEdit's Statistics counts them. |
+| Folder window toolbar? (M5) | Sidebar button, title, Back / Forward, the view mode button (when the extension is installed), MarkEdit's default buttons, light/dark button, Theme menu and New File. The light/dark button changes MarkEdit's app-wide appearance setting; the Theme menu changes the theme for the current appearance; New File does what the sidebar's right-click New File does. MarkEdit's buttons are rebuilt for each file's editor on every switch, so they never act on a file that isn't on screen. Customizable, saved apart from single-file windows. |
+| Edit / Split / Preview? (M5) | The "Markdown View Modes" extension's own segmented button, as-is: its four modes, icons and order, with no custom switch. The mode is remembered per window and applied to each file as it opens. Without the extension the button isn't there. Nothing bundled, no CoreEditor change. |
+| Preview colors? (M5) | The extension's own colors, not the theme's, for now (see Deferred). |
+| Counts in the sidebar? (M5) | None: no folder badges, and the header shows only the folder name. A change from the mockup, because the sidebar is for navigation only. |
+| "About / Hide / Quit MarkEdit" menu items? (M5) | Renamed to DirectMark in code at launch, in every language, without editing Main.storyboard. "MarkEdit Help" stays, because it opens MarkEdit's help. |
+| Sidebar width? (M5) | Saved per window for restoration. A width you drag also becomes the default for new windows (180–420 pt, 248 at first); resizing the window doesn't change it. New windows always show the sidebar. |
 
 **Risks**
 
@@ -184,6 +197,7 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 
 Agreed ideas, not scheduled in any milestone yet.
 
+- **Preview colors follow the theme.** The extension's preview uses its own GitHub-style light and dark colors; match the MarkEdit theme instead.
 - **Follow a renamed or moved folder window.** When the window's own folder is renamed or moved, keep the window open on its new location, instead of showing "Can't Open Folder".
 
 ## Fork housekeeping
