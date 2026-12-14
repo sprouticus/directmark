@@ -74,7 +74,7 @@ Keep one `EditorDocument` per file, so saving, autosave, versions and revert kee
 ### Folder window
 
 - New `FolderWindowController` with an `NSSplitViewController`: a sidebar item on the left, the editor on the right.
-- The sidebar is a SwiftUI `List` with `OutlineGroup` hosted in an `NSHostingController`. Fall back to `NSOutlineView` if keyboard behavior feels wrong.
+- The sidebar is an `NSOutlineView` (source-list style), chosen in milestone 4 over the SwiftUI `List` used until then: it has built-in rename-in-place, the standard right-click outline on the clicked row, exact control of which folders are open while filtering, and reloads that keep scroll position and selection.
 - The editor pane is one `EditorViewController`, taken from `EditorPreloader` like a normal window.
 - One `FolderSession` model per window holds the root URL, the file tree, expanded folders and the open file.
 
@@ -150,6 +150,7 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | File already open in its own window? | Clicking it in the sidebar brings that window forward; the folder window stays on its current file. The same goes for a file open in another folder window. A file is edited in one place at a time. |
 | Opening a file held by a folder window from Finder or Quick Search? | The folder window switches to it and comes forward. |
 | Sidebar in milestone 3? | Stays SwiftUI. Revisit before milestone 4's rename and right-click menu. |
+| Sidebar from milestone 4? | `NSOutlineView`, for rename-in-place, the right-click menu, filtering and reloads that keep state. |
 | Toolbar in folder windows? | The folder window's own toolbar (sidebar button) until milestone 5, which merges in MarkEdit's toolbar buttons. |
 | Empty state before a file is picked? | "No File Open" with "Choose a file in the sidebar to start editing." |
 | Window title? | The file name as the title and its location in the folder as the subtitle, such as **launch-plan.md** over *Notes/projects*. The folder name when no file is open. |
@@ -158,6 +159,14 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Toggle Sidebar shortcut? | ⌃⌘S, in every window. Format › Strikethrough moves to ⇧⌘X, and its toolbar tooltip says so (`// FOLDERS:` in `EditorToolbarItems.swift`). |
 | Folders when a window opens? | Collapsed, with no count badges for now (the mockup shows them). |
 | Dragging a folder onto the Dock icon? | Deferred to milestone 4. |
+| New folders, which have no markdown files yet? | A folder made in the window stays visible until the window closes or the folder is deleted. Other folders with no markdown files stay hidden. |
+| Confirm Move to Trash? | Files: no, as in Finder, since the Trash can be emptied back. Folders: yes, because the sidebar hides non-markdown files. Title "Move "<name>" to the Trash?", body "It contains N items, including M that aren't shown in the sidebar." (second half dropped when M is 0), buttons Cancel / Move to Trash. |
+| ⌘P in a single-file window? | Opens MarkEdit's Quick Search. In a folder window it opens Quick Open over the folder's files. |
+| Renaming to a non-markdown name? | A name typed without an extension keeps the old one. A non-markdown extension asks first: title "Change the extension to ".txt"?", body ""<name>" won't appear in the sidebar, because it only lists markdown files.", buttons Keep ".md" / Use ".txt". Names starting with "." are refused. |
+| How to start a rename? | Right-click › Rename only. A click on a selected row already puts the cursor in the editor, so there's no Finder-style slow click to rename. |
+| Shortcut to the filter field? | ⌥⌘J, as in Xcode. |
+| A held file renamed, moved or deleted by another app? | Renamed or moved within the folder: stays open with its undo, and the title follows. Moved out of the folder or to the Trash: the file on screen stays, with a subtitle saying where it went, and closes when you switch away; held files not on screen are saved and closed. Deleted outright: the text stays in the editor and ⌘S writes it back. |
+| Quick Open's matching? | MarkEdit's Quick Search panel, with a small matcher in `Folder/` over the files the sidebar found. MarkEdit's own matcher is private to its module. |
 
 **Risks**
 
