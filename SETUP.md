@@ -1,28 +1,71 @@
 # Setup
 
-## Node.js
+How to build DirectMark from source.
 
-The editor core (`CoreEditor/`) builds with Node 22, the same major version MarkEdit's CI uses (`.github/workflows/build-and-test.yml`). The version is pinned in `.nvmrc` at the repo root.
+## Requirements
 
-This Mac uses **nvm** to pick the Node version. From the repo root:
+- macOS 26 or later
+- Xcode 27 or later. The project file uses Xcode's JSON format, which older versions can't open.
+- Node 22 (22.12 or later), the version MarkEdit's CI uses (`.github/workflows/build-and-test.yml`)
+- Yarn, which Node's Corepack provides
+
+## 1. Node 22
+
+The Node version is pinned in `.nvmrc` at the repo root. Any version manager that reads `.nvmrc` works. From the repo root, for example:
 
 ```sh
-nvm install   # first time only; installs Node 22 if it's missing
-nvm use       # switches this terminal to Node 22
-node -v       # should print v22.x
+nvm install && nvm use   # nvm
+fnm install && fnm use   # fnm
 ```
 
-nvm doesn't switch on its own when you `cd` into the repo, and that's on purpose. Other projects in `~/Development` pin their own Node versions (meep-meep uses 24.22.2, trellis uses 26.1.0), so leave `~/.zshrc` and both managers' defaults as they are, and don't add auto-switching.
-
-**Rule:** before any `yarn install` or `yarn build` in `CoreEditor/`, run `nvm use` from the repo root in the same terminal, and check that `node -v` prints v22. If it doesn't, don't build.
-
-Then build the editor core:
+Then check:
 
 ```sh
-nvm use && node -v   # must print v22.x
+node -v   # should print v22.x
+```
+
+Build the editor core only when `node -v` prints v22.
+
+## 2. Yarn
+
+`CoreEditor/package.json` names the Yarn version in its `packageManager` field. Corepack, which ships with Node, installs and runs that version:
+
+```sh
+corepack enable
+```
+
+## 3. Editor core
+
+```sh
 cd CoreEditor && yarn install && yarn build && cd ..
 ```
 
-### Note on fnm
+Run this once after cloning, and again whenever `CoreEditor/` changes.
 
-fnm is also installed and set up in `~/.zshrc`. It reads `.nvmrc` too and switches on `cd`, and Node 22 is installed in it so it doesn't print an error. But nvm loads after fnm, so nvm's Node comes first on the PATH and is the one that actually runs. Inside `CoreEditor/`, fnm reads the `engines` field in `package.json` (`>=22.12.0`) and reports a newer Node, but after `nvm use` the build still runs on Node 22. Check with `node -v` if in doubt.
+## 4. The Mac app
+
+Open `MarkEdit.xcodeproj` in Xcode, choose the **MarkEditMac** scheme and press ⌘R. Or build from the command line:
+
+```sh
+xcodebuild build -project MarkEdit.xcodeproj -scheme MarkEditMac -destination 'platform=macOS' \
+  CODE_SIGN_IDENTITY="" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+```
+
+If more than one Xcode is installed, point `DEVELOPER_DIR` at Xcode 27 or later in that shell first:
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer   # use the path of your Xcode 27 or later
+```
+
+The app builds as `DirectMark.app` with its own bundle ID, so it runs beside MarkEdit without sharing its settings. The name, bundle ID, icon and signing team are set in `Local.xcconfig`.
+
+## 5. Tests
+
+```sh
+xcodebuild test -project MarkEdit.xcodeproj -scheme MarkEditMac -only-testing:MarkEditMacTests -destination 'platform=macOS' \
+  CODE_SIGN_IDENTITY="" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+```
+
+A few upstream UI tests are flaky in full runs; `docs/STATUS.md` lists them.
+
+To try folder windows, open `docs/sample/Notes` with File › Open Folder… (⌥⇧⌘O).

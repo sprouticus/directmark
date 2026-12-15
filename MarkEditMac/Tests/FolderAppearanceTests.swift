@@ -14,7 +14,7 @@ import XCTest
  where they follow macOS. The toolbar's light/dark button changes the same setting, and Settings shows its change.
 
  macOS itself can't be switched to dark from a test without changing the Mac's own appearance,
- so a macOS change while set to System is left to the owner's tryout (section G).
+ so a macOS change while set to System is checked by hand; it can't be tested automatically.
  */
 @MainActor
 final class FolderAppearanceTests: XCTestCase {

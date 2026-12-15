@@ -45,4 +45,4 @@ These are starting values from the mockup. Tune them in the real app, keeping al
 
 - `mockup.html` — the standalone mockup.
 - `themes.json` — every theme's palette.
-- `canvas-source/` — source of the Claude design canvas (https://claude.ai/artifact/NU5xq5HqkfCwREz6c9J3AV). These files only render inside Claude; use `mockup.html` everywhere else.
+- `icon/` — the app icon's layers and colors.

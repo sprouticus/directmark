@@ -1,10 +1,10 @@
-# MarkEdit Folders spec
+# DirectMark spec
 
 Dec 13, 2026
 
 ## Overview
 
-MarkEdit Folders is a personal fork of [MarkEdit](https://github.com/MarkEdit-app/MarkEdit) that opens a whole folder of markdown files in one window. A sidebar lists the files, and clicking one edits it in place. The idea comes from [markview](https://github.com/vicmpen/markview), which browses a folder's markdown in the browser but can't edit it.
+DirectMark is a fork of [MarkEdit](https://github.com/MarkEdit-app/MarkEdit) that opens a whole folder of markdown files in one window. A sidebar lists the files, and clicking one edits it in place. The idea comes from [markview](https://github.com/vicmpen/markview), which browses a folder's markdown in the browser but can't edit it.
 
 MarkEdit opens one file per window, so working across a folder of notes means juggling many windows. markview shows the whole folder but is read-only. This fork combines the two.
 
@@ -19,11 +19,11 @@ MarkEdit opens one file per window, so working across a folder of notes means ju
 
 - Git, sync or search across file contents.
 - Non-markdown files (images, PDFs).
-- Shipping on the Mac App Store or merging upstream. This is a personal build.
+- Shipping on the Mac App Store or merging upstream.
 
 ## User experience
 
-The window has three parts: a sidebar, the MarkEdit editor and a status bar. The [design mockup](https://claude.ai/artifact/NU5xq5HqkfCwREz6c9J3AV) shows the layout.
+The window has three parts: a sidebar, the MarkEdit editor and a status bar. The [design mockup](design/mockup.html) shows the layout.
 
 | Area | Behavior |
 | --- | --- |
@@ -116,9 +116,9 @@ Documents opened this way never call `makeWindowControllers()`, so no check is n
 
 ## Build plan
 
-Build in five milestones, each one usable on its own. Hand Claude Code one milestone at a time, and have it build and run the app before calling a milestone done.
+DirectMark was built in five milestones, each one usable on its own, with the app built and run before a milestone was called done. All five are done; `STATUS.md` has what's left open.
 
-1. **Fork and build.** Fork the repo, add the upstream remote, create Local.xcconfig with your own bundle ID and app name, then build and run unchanged.
+1. **Fork and build.** Fork the repo, add the upstream remote, set the fork's own bundle ID and app name in Local.xcconfig, then build and run unchanged.
    - Done when: the renamed app runs next to the real MarkEdit without sharing settings.
 2. **Read-only sidebar.** Add Open Folder, the folder window and the sidebar tree. Clicking a file opens it in a normal MarkEdit window.
    - Done when: a folder of 200+ files lists in under a second, and clicks open the right files.
@@ -128,8 +128,6 @@ Build in five milestones, each one usable on its own. Hand Claude Code one miles
    - Done when: files made in Finder appear within a second, and renames keep the file open.
 5. **Polish.** Add window restoration, a remembered sidebar width, Edit / Split / Preview using MarkEdit's preview extension, and dark mode checks.
    - Done when: quitting and reopening restores every folder window as it was.
-
-A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do milestone 1, then propose a file-by-file plan for milestone 2 before writing code."
 
 ## Decisions and risks
 
@@ -158,7 +156,7 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Quick Open shortcut? | ⌘P, in every window. Print moves to ⌥⌘P; Page Setup stays ⇧⌘P. Changed in code at launch (`FolderMenu.swift`), not in Main.storyboard. |
 | Toggle Sidebar shortcut? | ⌃⌘S, in every window. Format › Strikethrough moves to ⇧⌘X, and its toolbar tooltip says so (`// FOLDERS:` in `EditorToolbarItems.swift`). |
 | Folders when a window opens? | Collapsed. |
-| Dragging a folder onto the Dock icon? | Deferred to milestone 4. |
+| Dragging a folder onto the Dock icon? | Opens the folder in a folder window, like Open Folder (added in milestone 4). |
 | New folders, which have no markdown files yet? | A folder made in the window stays visible until the window closes or the folder is deleted. Other folders with no markdown files stay hidden. |
 | Confirm Move to Trash? | Files: no, as in Finder, since the Trash can be emptied back. Folders: yes when the folder holds anything, hidden files such as .DS_Store included, because the sidebar hides non-markdown files; a folder with nothing at all in it goes without asking. Title "Move "<name>" to the Trash?", body "It contains N items, including M that aren't shown in the sidebar." (N counts hidden items; second half dropped when M is 0), buttons Cancel / Move to Trash. Prompts use curly quotes, as macOS does. |
 | Trashing the open file from the sidebar? | It's saved first, then closed, and the window shows "No File Open". (A file moved by another app stays on screen; see below.) |
@@ -177,10 +175,10 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 | Secondary text in Solarized Light? (M5) | The same color as body text; size alone sets it apart. Body text only reaches 4.59:1 on that sidebar, and even a 3% sidebar would need secondary text 97% of the way to body text. |
 | Contrast rule exceptions? (M5) | One: the window subtitle (about 3.9:1 in light themes), because macOS draws it and replacing it would lose the standard title, proxy icon and ⌘-click path menu. All other text is 4.5:1 or better in every theme, checked by a unit test. |
 | Status bar? (M5) | Across the bottom of the editor only, not under the sidebar, in the title-bar strip color: save state ("Saved" / "Edited"), word and line count, and MarkEdit's line-and-column label moved into it; theme and mode on the right. Words are counted as MarkEdit's Statistics counts them. With no file open, only the theme and mode show. |
-| Status bar width? (M5) | Under the editor only, not across the full window as the mockup draws it. Since macOS 11, sidebars run the full height of the window, as in Finder and Mail, so the sidebar goes down to the bottom edge and the status bar belongs to the editor. (The earlier "editor pane" wording was a note made when recording D7, not a reason.) |
+| Status bar width? (M5) | Under the editor only, not across the full window as the mockup draws it. Since macOS 11, sidebars run the full height of the window, as in Finder and Mail, so the sidebar goes down to the bottom edge and the status bar belongs to the editor. |
 | "Edited" color in the status bar? (M5) | An orange dot (macOS's standard orange) beside "Edited"; green beside "Saved", as in the mockup. |
 | Folder window toolbar? (M5) | Sidebar button, title, Back / Forward, the view mode button (when the extension is installed), MarkEdit's default buttons, light/dark button, Theme menu and New File. The light/dark button changes MarkEdit's app-wide appearance setting; the Theme menu changes the theme for the current appearance; Settings shows both changes, so choosing System there afterwards hands the look back to macOS; New File does what the sidebar's right-click New File does. MarkEdit's buttons are rebuilt for each file's editor on every switch, so they never act on a file that isn't on screen. Customizable, saved apart from single-file windows. |
-| Toolbar order? (M5) | Replaces D8's order: Back / Forward sit before the file name, as in Finder, then the title, the view mode button, MarkEdit's default buttons, light/dark, Theme and New File. Back and Forward are the window's way through its history, so they belong with the title, not with the editing buttons. |
+| Toolbar order? (M5) | Replaces the earlier order: Back / Forward sit before the file name, as in Finder, then the title, the view mode button, MarkEdit's default buttons, light/dark, Theme and New File. Back and Forward are the window's way through its history, so they belong with the title, not with the editing buttons. |
 | Edit / Split / Preview? (M5) | Replaces the mockup's Edit / Split / Preview switch with the "Markdown View Modes" extension's own segmented button, as-is: its four modes, icons and order, with no custom switch. The mode is remembered per window and applied to each file as it opens. Without the extension the button isn't there. Nothing bundled, no CoreEditor change. |
 | Preview colors? (M5) | The extension's own colors, not the theme's, for now (see Deferred). |
 | Counts in the sidebar? (M5) | None: no folder badges, and the header shows only the folder name. A change from the mockup, because the sidebar is for navigation only. |
@@ -200,21 +198,21 @@ A good first prompt for Claude Code: "Read this spec and the MarkEdit source. Do
 
 Agreed ideas, not scheduled in any milestone yet.
 
-- **Bundle the Markdown View Modes extension with DirectMark** (MIT, keep its notice). For now it's installed once per Mac from the Extensions window.
+- **Bundle the Markdown View Modes extension with DirectMark** (MIT, keep its notice). For now it's installed from the Extensions window.
 - **Preview colors follow the theme.** The extension's preview uses its own GitHub-style light and dark colors; match the MarkEdit theme instead.
 - **Follow a renamed or moved folder window.** When the window's own folder is renamed or moved, keep the window open on its new location, instead of showing "Can't Open Folder".
 
 ## Fork housekeeping
 
 - **License.** MarkEdit and markview are both MIT. Keep MarkEdit's LICENSE file and copyright line, and credit markview in the README for the idea.
-- **Name and icon.** Use your own app name and icon so the fork isn't mistaken for official MarkEdit. "MarkEdit Folders" is a working title.
-- **Bundle ID.** Set `PRODUCT_BUNDLE_IDENTIFIER` in Local.xcconfig to your own, such as `com.yourname.markedit-folders`. A separate ID keeps settings and bookmarks apart from the real app.
-- **Signing.** Ad hoc signing works on your own Macs. A free Apple ID is enough to run it on other Macs you own. Notarizing to share it needs a paid developer account.
-- **Staying in sync.** Keep `upstream` pointed at MarkEdit-app/MarkEdit and rebase your branch on each release. Prefix new files with `Folder` so they're easy to find.
-- **Requirements.** A Mac with Xcode, plus Node and Yarn for the CoreEditor build.
+- **Name and icon.** DirectMark has its own name and icon so it isn't mistaken for official MarkEdit. MarkEdit's own icon is left in the project, unused, to keep merges easy.
+- **Bundle ID.** `PRODUCT_BUNDLE_IDENTIFIER` in Local.xcconfig is DirectMark's own. A separate ID keeps settings and bookmarks apart from the real app; a fork of DirectMark should change it too.
+- **Signing.** Builds are signed ad hoc, which runs on the Mac that built them. A free Apple ID (a Personal Team) is enough to run a build on other Macs. Notarizing for distribution needs a paid developer account.
+- **Staying in sync.** Keep `upstream` pointed at MarkEdit-app/MarkEdit and rebase on each release. New files are prefixed `Folder` and core edits are marked `// FOLDERS:` so they're easy to find.
+- **Requirements.** A Mac with Xcode 27 or later, plus Node 22 and Yarn for the CoreEditor build. See SETUP.md.
 
 ## Sources
 
 - [MarkEdit on GitHub](https://github.com/MarkEdit-app/MarkEdit), source read Dec 13, 2026
 - [markview on GitHub](https://github.com/vicmpen/markview)
-- [MarkEdit Folders design mockup](https://claude.ai/artifact/NU5xq5HqkfCwREz6c9J3AV)
+- [DirectMark design mockup](design/mockup.html)

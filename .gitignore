@@ -5,6 +5,8 @@
 xcuserdata/
 # FOLDERS: Local.xcconfig is tracked in this fork so every Mac builds DirectMark (own name and bundle ID).
 *.local.entitlements
+# FOLDERS: personal Claude Code instructions stay out of the repo.
+CLAUDE.local.md
 
 ## Local release tools and build output
 /build/

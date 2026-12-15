@@ -4,7 +4,7 @@
 
 A Mac markdown editor for whole folders. Open a folder, see every markdown file in a sidebar, and click one to edit it in the same window.
 
-DirectMark is a personal fork of [MarkEdit](https://github.com/MarkEdit-app/MarkEdit), the fast, native, open-source markdown editor for macOS. Everything MarkEdit does still works: themes, extensions, Shortcuts, AppleScript and single-file windows. DirectMark adds folder windows on top.
+DirectMark is a fork of [MarkEdit](https://github.com/MarkEdit-app/MarkEdit), the fast, native, open-source markdown editor for macOS. Everything MarkEdit does still works: themes, extensions, Shortcuts, AppleScript and single-file windows. DirectMark adds folder windows on top.
 
 > [!NOTE]
 > DirectMark isn't affiliated with or endorsed by MarkEdit. Please report DirectMark problems here, not to MarkEdit.
@@ -38,7 +38,7 @@ DirectMark is a personal fork of [MarkEdit](https://github.com/MarkEdit-app/Mark
 
 ## Install
 
-There are no prebuilt downloads yet, so build it from source. You need macOS 26 or later, Xcode 27 or later (MarkEdit's project format needs it), and Node 22.
+There are no prebuilt downloads yet, so build it from source. You need macOS 26 or later, Xcode 27 or later (MarkEdit's project format needs it), and Node 22. [SETUP.md](../SETUP.md) has the full steps.
 
 ```sh
 git clone https://github.com/sprouticus/directmark.git

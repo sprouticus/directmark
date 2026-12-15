@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MarkEdit Folders – interactive mockup</title>
+<title>DirectMark – interactive mockup</title>
 <style>
   body { margin: 0; background: #888; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; }
   .wrap { padding: 24px; display: flex; justify-content: center; }
@@ -44,7 +44,7 @@ const THEMES = {
 };
 const FILES = {
   'README.md': ['# Notes', 'Everything I am working on, in plain markdown.', '', '- projects/ — active work', '- journal/ — daily notes', '- ideas/ — someday, maybe'],
-  'projects/markedit-fork.md': ['# MarkEdit Folders', 'A fork of MarkEdit that opens a whole folder of markdown files.', '', '## Goals', '- Sidebar lists every .md file in the folder', '- Click a file to edit it in the same window', '- Save automatically before switching files', '', '## Open questions', '- [ ] Watch the folder for new files?', '- [ ] One window per folder, or tabs?', '', '```', 'open -a "MarkEdit Folders" ~/Notes', '```'],
+  'projects/markedit-fork.md': ['# DirectMark', 'A fork of MarkEdit that opens a whole folder of markdown files.', '', '## Goals', '- Sidebar lists every .md file in the folder', '- Click a file to edit it in the same window', '- Save automatically before switching files', '', '## Open questions', '- [ ] Watch the folder for new files?', '- [ ] One window per folder, or tabs?', '', '```', 'open -a DirectMark ~/Notes', '```'],
   'projects/launch-plan.md': ['# Launch plan', '', '## This week', '- [ ] Finish the sidebar prototype', '- [ ] Test with a folder of 500 files', '', '## Next', '- Quick Open (⌘P) across the folder', '- Rename and move files from the sidebar'],
   'projects/research.md': ['# Research', '', '## Prior art', '- markview: browse a folder of markdown in the browser', '- MarkEdit: fast native editor, one file per window', '', '## Takeaway', 'Browse like markview, edit like MarkEdit.'],
   'journal/2026-12-13.md': ['# Sunday, Dec 13', 'Sketched the folder sidebar.', '', 'Next: decide how saving works when switching files.'],

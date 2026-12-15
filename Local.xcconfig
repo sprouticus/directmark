@@ -10,7 +10,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.sprouticus.directmark
 // App name: the .app file, menu bar, Finder, Dock and app switcher.
 APP_PRODUCT_NAME = DirectMark
 
-// Personal builds: ad hoc signing. Set DEVELOPMENT_TEAM to your Personal Team ID
+// Local builds: ad hoc signing. Set DEVELOPMENT_TEAM to your Personal Team ID
 // (Xcode › Settings › Accounts) to run the app on your other Macs.
 CODE_SIGN_IDENTITY = -
 DEVELOPMENT_TEAM =

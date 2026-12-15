@@ -9,7 +9,7 @@ import AppKit
 
 /**
  The folder window's chrome colors, worked out from a theme's `colorPattern`
- (`[background, text, accent, keyword, string, comment]`), following handoff/design/README.md.
+ (`[background, text, accent, keyword, string, comment]`), following docs/design/README.md.
 
  Every color is a mix between the theme's background and text, plus the accent. Where the README's
  starting values fall short of 4.5:1, secondary text moves closer to the text color and the accent
