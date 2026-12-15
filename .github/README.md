@@ -7,7 +7,7 @@ A Mac markdown editor for whole folders. Open a folder, see every markdown file 
 DirectMark is a fork of [MarkEdit](https://github.com/MarkEdit-app/MarkEdit), the fast, native, open-source markdown editor for macOS. Everything MarkEdit does still works: themes, extensions, Shortcuts, AppleScript and single-file windows. DirectMark adds folder windows on top.
 
 > [!NOTE]
-> DirectMark isn't affiliated with or endorsed by MarkEdit. Please report DirectMark problems here, not to MarkEdit.
+> DirectMark isn't affiliated with or endorsed by MarkEdit, so please don't report DirectMark problems to MarkEdit.
 
 ![A folder window in the GitHub light theme](screenshots/01-folder-window.png)
 
